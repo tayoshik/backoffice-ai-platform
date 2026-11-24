@@ -1,0 +1,32 @@
+# Credential, identity, state and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.p12
+*.key
+*.crt
+*.cer
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+.terraform/
+# Evidence, reports and generated outputs must be explicitly reviewed
+results/
+evidence/
+private/
+secrets/
+artifacts/
+*.log
+*.zip
+*.tar
+*.tgz
+*.7z
+*.csv
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyc
+.DS_Store

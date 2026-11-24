@@ -40,7 +40,7 @@ python3 scripts/check_english_repository.py
 python3 -m unittest discover -s tests -v
 ~~~
 
-The Terraform foundation under [infra/terraform/foundation](infra/terraform/foundation) is a review-only draft. Azure-authenticated plan/apply and production publication are expressly out of scope.
+The Terraform foundation remains under review in [Draft PR #1](https://github.com/tayoshik/backoffice-ai-platform/pull/1) and has **not** been merged or deployed. Azure-authenticated plan/apply and production publication are expressly out of scope.
 
 ## Language Policy and Change Control
 

@@ -1,0 +1,16 @@
+# EXAMPLE ONLY: not an approved IPAM plan, not an Azure subscription.
+# Copy locally to an ignored *.tfvars file only after formal CIDR approval.
+location                         = "japaneast"
+resource_group_name              = "rg-backoffice-ai-dev-foundation"
+vnet_name                        = "vnet-backoffice-ai-dev"
+vnet_cidr                        = "10.240.0.0/16"
+subnet_appgw_cidr                = "10.240.0.0/24"
+subnet_app_integration_cidr      = "10.240.1.0/26"
+subnet_private_endpoints_cidr    = "10.240.2.0/27"
+subnet_container_apps_cidr       = "10.240.4.0/23"
+
+# Deliberately blank: authenticated plan/apply must fail without change approval.
+approval_reference = ""
+tags = {
+  environment = "dev-candidate"
+}

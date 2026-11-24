@@ -89,3 +89,88 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+# All new controls default to OFF; no Azure plan/apply is authorized.
+
+variable "enable_azure_firewall" {
+  description = "Opt in to Azure Firewall Standard, its policy, subnet and public egress IP."
+  type        = bool
+  default     = false
+}
+
+variable "firewall_subnet_cidr" {
+  description = "IPAM-approved IPv4 /26-or-larger range for dedicated AzureFirewallSubnet; example value must be replaced after review."
+  type        = string
+  default     = "10.240.3.0/26"
+
+  validation {
+    condition = can(cidrnetmask(var.firewall_subnet_cidr)) && can(
+      tonumber(split("/", var.firewall_subnet_cidr)[1]) <= 26
+    )
+    error_message = "firewall_subnet_cidr must be a valid IPv4 /26-or-larger CIDR."
+  }
+}
+
+variable "firewall_name" {
+  description = "Approved Azure Firewall resource name."
+  type        = string
+  default     = "fw-backoffice-ai-dev"
+}
+
+variable "firewall_public_ip_approved" {
+  description = "Explicit human approval that the Firewall will allocate a Standard public egress IP."
+  type        = bool
+  default     = false
+}
+
+variable "enable_subnet_nsgs" {
+  description = "Create workload NSGs and associate reviewed non-AppGateway subnet rules."
+  type        = bool
+  default     = false
+}
+
+variable "enable_appgw_nsg_association" {
+  description = "Separate opt-in for Application Gateway NSG attachment."
+  type        = bool
+  default     = false
+}
+
+variable "appgw_isolation_reviewed" {
+  description = "Confirm whether GatewayManager, AzureLoadBalancer and listener rules are required for the intended App Gateway mode."
+  type        = bool
+  default     = false
+}
+
+variable "nsg_name_prefix" {
+  description = "Naming prefix for four workload NSGs."
+  type        = string
+  default     = "nsg-backoffice-ai-dev"
+}
+
+variable "approved_nsg_rules" {
+  description = "Explicitly reviewed workload NSG rules. Empty by default; NSG association requires at least one rule per associated subnet."
+  type = map(object({
+    subnet_key                 = string
+    priority                   = number
+    direction                  = string
+    access                     = string
+    protocol                   = string
+    source_port_range          = string
+    destination_port_range     = string
+    source_address_prefix      = string
+    destination_address_prefix = string
+  }))
+  default = {}
+
+  validation {
+    condition = alltrue([
+      for name, rule in var.approved_nsg_rules :
+      contains(["app_gateway", "app_integration", "private_endpoints", "container_apps"], rule.subnet_key) &&
+      rule.priority >= 100 && rule.priority <= 4096 &&
+      contains(["Inbound", "Outbound"], rule.direction) &&
+      contains(["Allow", "Deny"], rule.access) &&
+      contains(["*", "Tcp", "Udp", "Icmp", "Ah", "Esp"], rule.protocol)
+    ])
+    error_message = "Each rule must target a workload subnet and have a valid priority, direction, access and protocol."
+  }
+}

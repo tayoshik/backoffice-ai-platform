@@ -14,3 +14,18 @@ approval_reference = ""
 tags = {
   environment = "dev-candidate"
 }
+
+# Reserved sample firewall subnet (not yet created; must be IPAM-approved).
+firewall_subnet_cidr             = "10.240.3.0/26"
+
+# These controls are disabled until network and security change approval.
+enable_azure_firewall           = false
+firewall_name                   = "fw-backoffice-ai-dev"
+firewall_public_ip_approved     = false
+enable_subnet_nsgs              = false
+enable_appgw_nsg_association    = false
+appgw_isolation_reviewed        = false
+nsg_name_prefix                 = "nsg-backoffice-ai-dev"
+
+# Supply explicit reviewed source/destination/service rules before enabling NSGs.
+approved_nsg_rules = {}

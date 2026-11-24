@@ -2,7 +2,7 @@
 
 **Status: DRAFT / NOT PLANNED AGAINST AZURE / NOT DEPLOYED / NOT APPROVED.**
 
-This is a minimal Terraform skeleton for a resource group, one workload VNet and four future-workload subnets. It deliberately does **not** provision a public IP, Application Gateway, Private Endpoint, App Service, Container Apps environment, AI, Azure Storage, Key Vault, monitoring or secured traffic paths. It is **not** a working private AI platform. Resource Group + VNet alone do not guarantee closed-network traffic.
+This Phase 1 Terraform skeleton defines a resource group, one workload VNet, four workload subnets, and **opt-in** Azure Firewall and workload NSG resources. Both new controls are **disabled by default**. Without explicit enablement, it does **not** provision a public IP, Application Gateway, Private Endpoint, App Service, Container Apps environment, AI, Azure Storage, Key Vault, monitoring or secured traffic paths. It is **not** a working private AI platform. Resource Group + VNet alone do not guarantee closed-network traffic.
 
 ## Intended subnet roles
 
@@ -12,6 +12,7 @@ This is a minimal Terraform skeleton for a resource group, one workload VNet and
 | app_integration | 10.240.1.0/26 | App Service outbound integration; not an inbound App Service Private Endpoint |
 | private_endpoints | 10.240.2.0/27 | PaaS Private Endpoints; no PEs or Private DNS zones created here |
 | container_apps | 10.240.4.0/23 | Container Apps workload-profiles environment; actual environment pending |
+| AzureFirewallSubnet | 10.240.3.0/26 | Dedicated optional Azure Firewall subnet; reserved only when enabled |
 
 **All CIDRs are unapproved examples.** They must be checked against corporate IPAM, existing Hub/Spoke, on-premises route propagation, and DNS. A separate offline Python check catches accidental example overlaps; only Azure-connected validation can confirm the chosen target topology.
 
@@ -43,3 +44,20 @@ The backend.hcl.example file has only placeholders. It cannot be used unchanged.
 - Terraform Registry: AzureRM provider v4, Resource Group, VNet and Subnet resources.
 - BackOffice AI: docs/ARCHITECTURE.md, docs/STATUS.md and infra/azure-resource-inventory.json.
 - Local T35 isolation tests (1,097 passed) are not Azure resource acceptance.
+
+## Azure Firewall and NSGs (review-only, opt-in)
+
+- `firewall.tf` defines a Standard Azure Firewall, dedicated `AzureFirewallSubnet` (/26 or larger), Standard/Static public egress IP, and Standard Firewall Policy. Nothing is created unless `enable_azure_firewall=true`; the Firewall also requires `firewall_public_ip_approved=true` and the existing non-empty change-reference gate.
+- The Firewall policy intentionally has **no allow-rule collection**. Application and network rule collections, a reviewed routing table (UDR), DNS proxy, diagnostic settings, costs and approved egress destinations are not yet defined. No workload traffic is routed through this Firewall as-is, and compliance is not claimed.
+- `nsg.tf` defines opt-in NSGs for the four **workload** subnets and permits explicitly reviewed `approved_nsg_rules`. At least one custom rule is required for each associated subnet; this gate does **not** prove that the resulting rule set is sufficiently restrictive.
+- `AzureFirewallSubnet` must not have a subnet NSG. The Azure Firewall service does not support subnet-level NSGs there.
+- NSG association to the Application Gateway subnet has an additional `enable_appgw_nsg_association` toggle and `appgw_isolation_reviewed` gate. Private-only App Gateway network isolation has different service-tag requirements from a traditional gateway; design appropriate client, probe and control-plane rules **before** enabling.
+- App Service integration, Private Endpoint and Container Apps subnets require individually approved inbound/outbound rules. Never assume the NSG default rules implement least privilege.
+- `terraform.tfvars.example` keeps all new opt-ins false. Its IP ranges are illustrative only, not approved IPAM.
+- Running `terraform validate` or offline CI does not prove security compliance. Apply requires explicit change control, human review, Azure connectivity and independent checks of NSG effective rules, Firewall Policy, UDRs, diagnostics and actual traffic.
+
+Microsoft references:
+- https://learn.microsoft.com/en-us/azure/firewall/deploy-terraform
+- https://learn.microsoft.com/en-us/azure/firewall/firewall-faq
+- https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-private-deployment
+- https://learn.microsoft.com/en-us/azure/container-apps/firewall-integration

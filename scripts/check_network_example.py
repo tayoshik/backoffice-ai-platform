@@ -14,6 +14,7 @@ NAMES = {
     "subnet_app_integration_cidr": 26,
     "subnet_private_endpoints_cidr": 27,
     "subnet_container_apps_cidr": 23,
+    "firewall_subnet_cidr": 26,
 }
 RFC1918 = tuple(
     ipaddress.IPv4Network(v)

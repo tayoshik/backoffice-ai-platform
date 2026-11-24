@@ -17,3 +17,18 @@ output "subnet_ids" {
     container_apps    = azurerm_subnet.container_apps.id
   }
 }
+
+output "azure_firewall_id" {
+  description = "Azure Firewall ID, or null when disabled. Not proof of deployment."
+  value       = try(azurerm_firewall.egress[0].id, null)
+}
+
+output "azure_firewall_private_ip" {
+  description = "Firewall private IP for a later approved UDR design; null when disabled."
+  value       = try(azurerm_firewall.egress[0].ip_configuration[0].private_ip_address, null)
+}
+
+output "workload_nsg_ids" {
+  description = "Opt-in NSG resource IDs. Empty when NSGs are disabled."
+  value       = { for key, nsg in azurerm_network_security_group.workload : key => nsg.id }
+}

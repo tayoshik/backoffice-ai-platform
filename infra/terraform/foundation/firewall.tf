@@ -1,6 +1,6 @@
-# Opt-in Azure Firewall Standard. This definition performs no deployment by itself.
+# Opt-in Azure Firewall Premium with IDPS. This definition performs no deployment by itself.
 # The AzureFirewallSubnet is dedicated and must NOT have a subnet NSG.
-# No UDR is installed: creating the firewall does not intercept workload traffic.
+# UDRs are supplied separately in secure_egress.tf and require review.
 
 resource "azurerm_subnet" "azure_firewall" {
   count                = var.enable_azure_firewall ? 1 : 0
@@ -25,9 +25,13 @@ resource "azurerm_firewall_policy" "egress" {
   name                     = "${var.firewall_name}-policy"
   resource_group_name      = azurerm_resource_group.foundation.name
   location                 = azurerm_resource_group.foundation.location
-  sku                      = "Standard"
-  threat_intelligence_mode = "Alert"
+  sku                      = "Premium"
+  threat_intelligence_mode = "Deny"
   tags                     = local.common_tags
+
+  intrusion_detection {
+    mode = "Deny"
+  }
 }
 
 resource "azurerm_firewall" "egress" {
@@ -36,7 +40,7 @@ resource "azurerm_firewall" "egress" {
   location            = azurerm_resource_group.foundation.location
   resource_group_name = azurerm_resource_group.foundation.name
   sku_name            = "AZFW_VNet"
-  sku_tier            = "Standard"
+  sku_tier            = "Premium"
   firewall_policy_id  = azurerm_firewall_policy.egress[0].id
   tags                = local.common_tags
 
@@ -49,10 +53,15 @@ resource "azurerm_firewall" "egress" {
   lifecycle {
     precondition {
       condition     = var.firewall_public_ip_approved
-      error_message = "Firewall creation requires explicit approval of a Standard public egress IP."
+      error_message = "Firewall requires human approval of its Standard public egress IP."
+    }
+    precondition {
+      condition     = var.enable_security_monitoring && var.enable_firewall_egress_routing && var.enable_subnet_nsgs
+      error_message = "Premium Firewall requires monitoring, reviewed route controls and workload NSGs."
     }
   }
 }
 
-# Intentionally absent: firewall rule collection groups, UDRs, DNS proxy and
-# diagnostic settings. Design and review these before permitting traffic.
+# Secure egress UDRs and FQDN allow rules are defined in secure_egress.tf.
+# TLS interception requires separately approved CA certificates and is not enabled.
+# DNS proxy and certificate lifecycle remain outside this foundation.

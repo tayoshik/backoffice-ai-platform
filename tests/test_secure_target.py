@@ -57,6 +57,80 @@ class SecureTargetTests(unittest.TestCase):
                      'subresource_names              = ["vault"]',
                      "azurerm_private_dns_zone_virtual_network_link"):
             self.assertIn(item, link)
+    def test_premium_firewall_with_idps_deny(self):
+        firewall = read("firewall.tf")
+        self.assertIn('sku_tier            = "Premium"', firewall)
+        self.assertIn('sku                      = "Premium"', firewall)
+        self.assertIn('threat_intelligence_mode = "Deny"', firewall)
+        self.assertIn('intrusion_detection {', firewall)
+        self.assertIn('mode = "Deny"', firewall)
+
+    def test_audit_not_capped_or_open_to_resource_role_query(self):
+        diag = read("secure_monitoring.tf")
+        self.assertRegex(diag, r'(?m)^\s*daily_quota_gb\s*=\s*-1\s*
+        diag = read("secure_monitoring.tf")
+        for item in ("retention_in_days   = 365", 'category = "AuditEvent"',
+                     'category = "StorageRead"', 'category = "StorageWrite"',
+                     'category = "StorageDelete"', 'category_group = "allLogs"'):
+            self.assertIn(item, diag)
+    def test_no_nsg_on_firewall_subnet(self):
+        self.assertNotIn("azurerm_subnet.azure_firewall", read("nsg.tf"))
+    def test_no_authenticated_deploy_ci(self):
+        wf = (ROOT / ".github/workflows/terraform-validate.yml").read_text("utf-8")
+        self.assertIn("-backend=false", wf)
+        self.assertNotIn("terraform apply", wf)
+    def test_gaps_explicit_in_readme(self):
+        doc = read("README.md")
+        for item in ("Defender subscription plans", "Azure Policy assignment",
+                     "Activity Log", "App Service Private Endpoints"):
+            self.assertIn(item, doc)
+
+if __name__ == "__main__":
+    unittest.main()
+)
+        self.assertRegex(diag, r'(?m)^\s*allow_resource_only_permissions\s*=\s*false\s*
+        diag = read("secure_monitoring.tf")
+        for item in ("retention_in_days   = 365", 'category = "AuditEvent"',
+                     'category = "StorageRead"', 'category = "StorageWrite"',
+                     'category = "StorageDelete"', 'category_group = "allLogs"'):
+            self.assertIn(item, diag)
+    def test_no_nsg_on_firewall_subnet(self):
+        self.assertNotIn("azurerm_subnet.azure_firewall", read("nsg.tf"))
+    def test_no_authenticated_deploy_ci(self):
+        wf = (ROOT / ".github/workflows/terraform-validate.yml").read_text("utf-8")
+        self.assertIn("-backend=false", wf)
+        self.assertNotIn("terraform apply", wf)
+    def test_gaps_explicit_in_readme(self):
+        doc = read("README.md")
+        for item in ("Defender subscription plans", "Azure Policy assignment",
+                     "Activity Log", "App Service Private Endpoints"):
+            self.assertIn(item, doc)
+
+if __name__ == "__main__":
+    unittest.main()
+)
+        self.assertRegex(diag, r'(?m)^\s*local_authentication_enabled\s*=\s*false\s*
+        diag = read("secure_monitoring.tf")
+        for item in ("retention_in_days   = 365", 'category = "AuditEvent"',
+                     'category = "StorageRead"', 'category = "StorageWrite"',
+                     'category = "StorageDelete"', 'category_group = "allLogs"'):
+            self.assertIn(item, diag)
+    def test_no_nsg_on_firewall_subnet(self):
+        self.assertNotIn("azurerm_subnet.azure_firewall", read("nsg.tf"))
+    def test_no_authenticated_deploy_ci(self):
+        wf = (ROOT / ".github/workflows/terraform-validate.yml").read_text("utf-8")
+        self.assertIn("-backend=false", wf)
+        self.assertNotIn("terraform apply", wf)
+    def test_gaps_explicit_in_readme(self):
+        doc = read("README.md")
+        for item in ("Defender subscription plans", "Azure Policy assignment",
+                     "Activity Log", "App Service Private Endpoints"):
+            self.assertIn(item, doc)
+
+if __name__ == "__main__":
+    unittest.main()
+)
+
     def test_diagnostics_present(self):
         diag = read("secure_monitoring.tf")
         for item in ("retention_in_days   = 365", 'category = "AuditEvent"',

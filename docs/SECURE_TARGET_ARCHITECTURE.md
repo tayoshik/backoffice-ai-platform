@@ -10,7 +10,7 @@ Evidence: Defender for Cloud recommendations CSV SHA256 5c869f399e786c4a48c28a8c
 2. Private-only Application Gateway WAF_v2, WAF Policy in Prevention mode, TLS 1.2+ and approved certificates terminate HTTPS. Feature/region support and App Gateway subnet delegation require independent validation.
 3. Two Linux App Services (Web and API): private inbound endpoints, separate VNet integration for outbound traffic, HTTPS-only, FTPS disabled, Managed Identity, managed TLS, restricted SCM. Inbound Private Endpoint and outbound VNet Integration are distinct.
 4. Internal Container Apps worker environment in delegated subnet; image digest pinning, no privileged containers, managed identity, restrictive outbound rules and job isolation.
-5. Route approved public egress from app integration and worker subnets to Azure Firewall through UDRs. Firewall rule collections allow only reviewed exact HTTPS FQDNs; default deny remains. Private Endpoint data paths resolve to private IPs.
+5. Route approved public egress from app integration and worker subnets to Azure Firewall Premium with IDPS Deny and threat intelligence Deny through UDRs. Firewall rule collections allow only reviewed exact HTTPS FQDNs; default deny remains. Private Endpoint data paths resolve to private IPs.
 6. NSGs cover workload subnets with only reviewed application and platform flows; AzureFirewallSubnet has no NSG. Application Gateway subnet policy depends on approved private-only network isolation.
 7. Private DNS zones and on-premises DNS forwarding are explicit dependencies; avoid duplicating shared hub zones without ownership review.
 
@@ -52,3 +52,7 @@ Passing GitHub Actions terraform validate only checks syntax and provider schema
 - https://learn.microsoft.com/en-us/azure/storage/common/secure-storage
 - https://learn.microsoft.com/en-us/azure/app-service/networking/private-endpoint
 - https://learn.microsoft.com/en-us/azure/defender-for-cloud/connect-azure-subscription
+
+## Premium Firewall and lossless audit design
+
+Firewall Premium is selected for IDPS Deny and threat intelligence Deny. TLS inspection is **not enabled** because an enterprise-approved issuing CA, certificate lifecycle and exception policy are not yet supplied. The Log Analytics security workspace disables local authentication and resource-only permissions; daily ingestion cap is set to unlimited (-1) to avoid silent loss at a fixed 5 GB cap. Budget and anomaly alerts must be approved separately; ingestion volume and cost remain unbounded without those controls.

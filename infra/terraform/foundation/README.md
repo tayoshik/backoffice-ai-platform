@@ -47,7 +47,7 @@ The backend.hcl.example file has only placeholders. It cannot be used unchanged.
 
 ## Azure Firewall and NSGs (review-only, opt-in)
 
-- `firewall.tf` defines a Standard Azure Firewall, dedicated `AzureFirewallSubnet` (/26 or larger), Standard/Static public egress IP, and Standard Firewall Policy. Nothing is created unless `enable_azure_firewall=true`; the Firewall also requires `firewall_public_ip_approved=true` and the existing non-empty change-reference gate.
+- `firewall.tf` defines a Premium Azure Firewall, dedicated `AzureFirewallSubnet` (/26 or larger), Standard/Static public egress IP, and Standard Firewall Policy. Nothing is created unless `enable_azure_firewall=true`; the Firewall also requires `firewall_public_ip_approved=true` and the existing non-empty change-reference gate.
 - The Firewall policy intentionally has **no allow-rule collection**. Application and network rule collections, a reviewed routing table (UDR), DNS proxy, diagnostic settings, costs and approved egress destinations are not yet defined. No workload traffic is routed through this Firewall as-is, and compliance is not claimed.
 - `nsg.tf` defines opt-in NSGs for the four **workload** subnets and permits explicitly reviewed `approved_nsg_rules`. At least one custom rule is required for each associated subnet; this gate does **not** prove that the resulting rule set is sufficiently restrictive.
 - `AzureFirewallSubnet` must not have a subnet NSG. The Azure Firewall service does not support subnet-level NSGs there.
@@ -101,3 +101,5 @@ https://learn.microsoft.com/en-us/azure/networking/design-guide/azure-firewall
 https://learn.microsoft.com/en-us/azure/networking/design-guide/private-platform-as-a-service
 https://learn.microsoft.com/en-us/azure/storage/common/secure-storage
 https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-private-deployment
+
+Security-hardening update: Azure Firewall Premium includes IDPS Deny and threat-intelligence Deny. TLS interception remains disabled until an approved CA and exception review. Log Analytics has no daily ingest cap (configured -1), with resource-only query permissions and local authentication disabled. Cost controls must use monitoring and budgets, not logging suppression. Premium Firewall creation requires enabling security diagnostics, egress routing and workload NSGs together. These are opt-in and not evidence of deployment.

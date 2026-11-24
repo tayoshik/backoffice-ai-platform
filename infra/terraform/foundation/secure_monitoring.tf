@@ -5,8 +5,10 @@ resource "azurerm_log_analytics_workspace" "security" {
   location            = azurerm_resource_group.foundation.location
   resource_group_name = azurerm_resource_group.foundation.name
   sku                 = "PerGB2018"
+  allow_resource_only_permissions = false
+  local_authentication_enabled    = false
   retention_in_days   = 365
-  daily_quota_gb      = 5
+  daily_quota_gb      = -1
   tags                = local.common_tags
 }
 

@@ -14,4 +14,6 @@ terraform {
 
 provider "azurerm" {
   features {}
+  # Storage data-plane operations must not depend on Shared Key authorization.
+  storage_use_azuread = true
 }

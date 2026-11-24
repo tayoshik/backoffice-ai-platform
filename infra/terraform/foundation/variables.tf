@@ -174,3 +174,81 @@ variable "approved_nsg_rules" {
     error_message = "Each rule must target a workload subnet and have a valid priority, direction, access and protocol."
   }
 }
+
+# Secure target components remain OFF until formal change-control review.
+variable "enable_security_monitoring" {
+  description = "Create Log Analytics and attached diagnostics for enabled resources."
+  type        = bool
+  default     = false
+}
+variable "security_workspace_name" {
+  description = "Approved Log Analytics name."
+  type        = string
+  default     = "law-backoffice-ai-security"
+}
+variable "enable_firewall_egress_routing" {
+  description = "Force app and worker Internet egress via reviewed Firewall rules and UDRs."
+  type        = bool
+  default     = false
+}
+variable "firewall_egress_reviewed" {
+  description = "Explicit review of egress routes, platform dependencies, DNS and approved FQDNs."
+  type        = bool
+  default     = false
+}
+variable "firewall_approved_fqdns" {
+  description = "Explicitly approved exact public FQDNs; wildcards are prohibited."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for fqdn in var.firewall_approved_fqdns :
+      can(regex("^[a-z0-9][a-z0-9.-]*[a-z0-9]$", fqdn)) &&
+      strcontains(fqdn, ".") &&
+      !strcontains(fqdn, "..") &&
+      !startswith(fqdn, "*.")
+    ])
+    error_message = "Use only reviewed, lower-case exact FQDNs with no wildcard."
+  }
+}
+variable "enable_secure_data_services" {
+  description = "Create private Blob Storage and Premium RBAC Key Vault with Private Endpoints."
+  type        = bool
+  default     = false
+}
+variable "private_dns_is_approved" {
+  description = "Required confirmation of Private DNS ownership and corporate resolver routes."
+  type        = bool
+  default     = false
+}
+variable "secure_storage_account_name" {
+  description = "Globally unique, IPAM/change-approved Storage name."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.secure_storage_account_name == "" || can(regex("^[a-z0-9]{3,24}$", var.secure_storage_account_name))
+    error_message = "Storage name must be 3-24 lower-case letters and digits."
+  }
+}
+variable "secure_key_vault_name" {
+  description = "Globally unique approved Key Vault name."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.secure_key_vault_name == "" || can(regex("^[a-zA-Z][a-zA-Z0-9-]{1,22}[a-zA-Z0-9]$", var.secure_key_vault_name))
+    error_message = "Key Vault name must be 3-24 characters and start with a letter."
+  }
+}
+variable "secure_tenant_id" {
+  description = "Approved Entra tenant UUID; left blank until reviewed."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.secure_tenant_id == "" || can(regex("^[a-fA-F0-9-]{36}$", var.secure_tenant_id))
+    error_message = "Tenant ID must be a UUID."
+  }
+}

@@ -8,12 +8,14 @@ on:
       - "infra/terraform/**"
       - "scripts/check_network_example.py"
       - "tests/test_network_example.py"
+      - "tests/test_secure_target.py"
       - ".github/workflows/terraform-validate.yml"
   pull_request:
     paths:
       - "infra/terraform/**"
       - "scripts/check_network_example.py"
       - "tests/test_network_example.py"
+      - "tests/test_secure_target.py"
       - ".github/workflows/terraform-validate.yml"
 
 permissions:
@@ -38,3 +40,5 @@ jobs:
         run: terraform -chdir=infra/terraform/foundation validate -no-color
       - name: Terraform-specific Python regression
         run: python3 -m unittest discover -s tests -p 'test_network_example.py' -v
+      - name: Secure target offline regression
+        run: python3 -m unittest discover -s tests -p 'test_secure_target.py' -v

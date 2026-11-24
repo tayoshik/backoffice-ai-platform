@@ -61,3 +61,43 @@ Microsoft references:
 - https://learn.microsoft.com/en-us/azure/firewall/firewall-faq
 - https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-private-deployment
 - https://learn.microsoft.com/en-us/azure/container-apps/firewall-integration
+
+
+## Secure target architecture (review-only)
+
+Additional components are defined in secure_egress.tf, secure_data.tf,
+secure_private_link.tf and secure_monitoring.tf. ALL new flags are false by
+default. They are not a deployment, and the example credentials/addresses
+are not approved.
+
+- App integration and worker subnets can receive 0.0.0.0/0 UDRs to Azure
+  Firewall, with only explicitly reviewed HTTPS FQDNs allowed.
+- AzureFirewallSubnet remains dedicated and must never receive an NSG.
+  Application Gateway NSG association still requires separate review.
+- Private Blob Storage forbids Shared Key, public access and insecure HTTP;
+  enables infrastructure encryption, versioning and soft delete.
+- Premium Key Vault requires RBAC, purge protection and private access.
+- Private Endpoints and DNS are supplied for Blob Storage and Key Vault.
+- Dedicated Log Analytics collects Firewall, Key Vault audit and blob read,
+  write and delete diagnostics. It has 365-day hot retention, not an
+  immutable long-term archive.
+- Create private DNS zones only after ownership and corporate forwarding
+  design approval. Existing shared hub zones may require an alternate model.
+- When enabling all components, supply unique service names, tenant ID,
+  reviewed IPAM, DNS, explicit Firewall FQDN allowlist and NSG rules.
+  Firewall routes without sufficient allowlists can break app dependencies.
+- All service access RBAC, private-only Application Gateway WAF, inbound
+  App Service Private Endpoints, Container Apps, Service Bus, Cosmos DB,
+  AI Search, Azure OpenAI, Container Registry, certificate lifecycle,
+  HA/DR, Defender subscription plans, Azure Policy assignment, Activity Log
+  export, alerting, immutable evidence and production acceptance remain OPEN.
+- App Service outbound VNet integration and ingress Private Endpoint are
+  separate controls; an outbound UDR cannot secure inbound access.
+- Nothing in offline terraform validate establishes Azure deployment or
+  Defender for Cloud compliance.
+
+Cited references:
+https://learn.microsoft.com/en-us/azure/networking/design-guide/azure-firewall
+https://learn.microsoft.com/en-us/azure/networking/design-guide/private-platform-as-a-service
+https://learn.microsoft.com/en-us/azure/storage/common/secure-storage
+https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-private-deployment

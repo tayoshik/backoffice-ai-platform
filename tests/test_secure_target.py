@@ -35,13 +35,13 @@ class SecureTargetTests(unittest.TestCase):
         self.assertNotIn('destination_fqdns = ["*"]', egress)
     def test_storage_security(self):
         data = read("secure_data.tf")
-        for item in ("public_network_access_enabled    = false",
-                     "shared_access_key_enabled        = false",
-                     "allow_nested_items_to_be_public  = false",
-                     "https_traffic_only_enabled       = true",
-                     'min_tls_version                  = "TLS1_2"',
-                     "versioning_enabled  = true"):
-            self.assertIn(item, data)
+        for key, value in (("public_network_access_enabled", "false"),
+                           ("shared_access_key_enabled", "false"),
+                           ("allow_nested_items_to_be_public", "false"),
+                           ("https_traffic_only_enabled", "true"),
+                           ("min_tls_version", '"TLS1_2"'),
+                           ("versioning_enabled", "true")):
+            self.assertRegex(data, rf"(?m)^\\s*{key}\\s*=\\s*{value}\\s*$")
     def test_vault_security(self):
         data = read("secure_data.tf")
         for item in ("rbac_authorization_enabled      = true",

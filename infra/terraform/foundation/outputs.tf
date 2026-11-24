@@ -11,9 +11,9 @@ output "vnet_id" {
 output "subnet_ids" {
   description = "Four planned subnet resource IDs; not acceptance evidence."
   value = {
-    app_gateway        = azurerm_subnet.app_gateway.id
-    app_integration    = azurerm_subnet.app_integration.id
-    private_endpoints  = azurerm_subnet.private_endpoints.id
-    container_apps     = azurerm_subnet.container_apps.id
+    app_gateway       = azurerm_subnet.app_gateway.id
+    app_integration   = azurerm_subnet.app_integration.id
+    private_endpoints = azurerm_subnet.private_endpoints.id
+    container_apps    = azurerm_subnet.container_apps.id
   }
 }

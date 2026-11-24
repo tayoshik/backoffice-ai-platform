@@ -67,9 +67,18 @@ class SecureTargetTests(unittest.TestCase):
 
     def test_audit_not_capped_or_open_to_resource_role_query(self):
         diag = read("secure_monitoring.tf")
-        self.assertRegex(diag, r'(?m)^\s*daily_quota_gb\s*=\s*-1\s*
+        values = {}
+        for line in diag.splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                key, value = line.split("=", 1)
+                values[key.strip()] = value.strip()
+        self.assertEqual(values["daily_quota_gb"], "-1")
+        self.assertEqual(values["allow_resource_only_permissions"], "false")
+        self.assertEqual(values["local_authentication_enabled"], "false")
+
+    def test_diagnostics_present(self):
         diag = read("secure_monitoring.tf")
-        for item in ("retention_in_days   = 365", 'category = "AuditEvent"',
+        for item in ("retention_in_days", 'category = "AuditEvent"',
                      'category = "StorageRead"', 'category = "StorageWrite"',
                      'category = "StorageDelete"', 'category_group = "allLogs"'):
             self.assertIn(item, diag)

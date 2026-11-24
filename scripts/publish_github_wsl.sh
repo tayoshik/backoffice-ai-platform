@@ -37,7 +37,7 @@ fi
 # Explicit allowlist, no whole-directory git add. No ZIPs, logs, credentials or real UAT.
 FILES=(
   .gitignore README.md
-  docs/ARCHITECTURE_JA.md docs/STATUS_JA.md docs/SECURITY_JA.md
+  docs/ARCHITECTURE.md docs/STATUS.md docs/SECURITY.md
   infra/azure-resource-inventory.json
   scripts/validate_inventory.py scripts/publish_github_wsl.sh
   tests/test_inventory.py .github/workflows/validate.yml

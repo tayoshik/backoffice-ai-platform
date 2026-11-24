@@ -1,35 +1,49 @@
-# BackOffice AI Platform — Azure architecture & assurance baseline
+# BackOffice AI Platform — Azure Architecture and Assurance Baseline
 
-**Status: DESIGN CANDIDATE / NOT DEPLOYED / NOT FORMALLY APPROVED**
-Initial version: 2026-11-24 (JST)
+**Status: DESIGN CANDIDATE / NOT DEPLOYED / NOT FORMALLY APPROVED**  
+Initial version: 2026-11-24 (JST) | Documentation language: **English only**
 
-バックオフィスAI文書管理・要約基盤のAzure構成案と試験受入ゲートを、バージョン管理するための非公開リポジトリです。
+This private repository maintains the proposed Azure architecture, test acceptance gates, and initial infrastructure-as-code for the BackOffice AI document management and summarization system.
 
 ## Scope
 
-- 78 requirements; 14 departments × 3 roles = 42 personas
-- PC, iPhone-equivalent, Android-equivalent browser emulation
+- 78 requirements; 14 departments x 3 roles = 42 test personas
+- PC, iPhone-equivalent, and Android-equivalent browser emulation
 - 84 summary variants
-- REQ-073 authorization/classification specification remains **pending canonical approval**
-- REQ-074 encryption/TLS/access audit is **design-only**; Azure acceptance has not been executed
+- REQ-073 authorization and confidentiality classification remain **pending canonical approval**
+- REQ-074 encryption, TLS, and access audit are **design-only**; Azure acceptance has not been performed
 
-## Baseline design
+## Proposed Architecture
 
-Private client connectivity → Application Gateway WAF → App Service (web/API) → Blob, Cosmos DB, AI Search, Service Bus → Container Apps worker → Document Intelligence & Azure OpenAI. All supporting private connectivity, identity, key management and observability are conditional upon deployment decisions. See [`docs/ARCHITECTURE_JA.md`](docs/ARCHITECTURE_JA.md).
+Private client connectivity -> Application Gateway WAF -> App Service (web and API) -> Blob Storage, Cosmos DB, AI Search, Service Bus -> Container Apps worker -> Document Intelligence and Azure OpenAI.
 
-This repository does **not** contain the T35 app source, real UAT evidence, credentials, Terraform state, or an Azure deployable build. Do not conflate local test results with Azure acceptance.
+Supporting private connectivity, identity, key management, and monitoring require individual design decisions and approval.
 
-## Confirmed offline tests (user-provided WSL evidence)
+See [Architecture](docs/ARCHITECTURE.md), [Test Plan](docs/TEST_PLAN.md), [Manual UAT Procedures](docs/MANUAL_TEST_PROCEDURES.md), [Current Status](docs/STATUS.md), and [Security and Repository Rules](docs/SECURITY.md).
 
-On 2026-11-24, isolated, patched T35 copy: selected UI 6 tests per device emulation (18 total) and API 1,079 tests passed, **1,097 passed total, 0 failed/skipped/errors**. UI collection had 12 deselected per device. R62 evidence audit passed; exact cross-device unique test selection remains unverified until R63 runs against the real source. Original T35 and runner SHAs were matched. These results are **not** production/UAT signoff.
+## Confirmed Offline Test Evidence
 
-## Repo checks
+On 2026-11-24, the user reported a controlled replay against an isolated, patched T35 copy:
+- UI: 6 selected tests passed per PC/iPhone/Android emulation, 18 in total; 12 tests were deselected per device.
+- API: 1,079 tests passed.
+- **1,097 selected tests passed; 0 failed, skipped, or errored.**
+- R62 evidence attestation passed; the original T35 and runner SHA-256 values were checked.
+- Unique cross-device test-ID coverage is not proven by counts alone; R63 remains open.
 
-```bash
+These outcomes are **not** end-user UAT approval or Azure deployment evidence. The original T35 application source, real UAT evidence, credentials, and Terraform state are **not** stored here.
+
+## Repository Checks
+
+~~~bash
 python3 scripts/validate_inventory.py
+python3 scripts/check_english_repository.py
 python3 -m unittest discover -s tests -v
-```
+~~~
 
-## Operational gates
+The Terraform foundation under [infra/terraform/foundation](infra/terraform/foundation) is a review-only draft. Azure-authenticated plan/apply and production publication are expressly out of scope.
 
-See [`docs/STATUS_JA.md`](docs/STATUS_JA.md) and [`docs/SECURITY_JA.md`](docs/SECURITY_JA.md). No `terraform apply`, deployment, or publication should be attempted without approved target subscription, networking, region, role model, and change control.
+## Language Policy and Change Control
+
+Every currently tracked file, documentation page, commit message, and newly submitted Pull Request should use **English**. The CI language gate rejects Japanese characters in tracked paths and text. Existing Git history is preserved without rewriting already-published commits.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the English-only policy and [docs/SECURITY.md](docs/SECURITY.md) for release safeguards. No Terraform apply, deployment, or publication is authorized without approved subscription, network, region, role model, and change control.

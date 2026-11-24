@@ -41,5 +41,5 @@ The backend.hcl.example file has only placeholders. It cannot be used unchanged.
 ## References
 
 - Terraform Registry: AzureRM provider v4, Resource Group, VNet and Subnet resources.
-- BackOffice AI: docs/ARCHITECTURE_JA.md, docs/STATUS_JA.md and infra/azure-resource-inventory.json.
+- BackOffice AI: docs/ARCHITECTURE.md, docs/STATUS.md and infra/azure-resource-inventory.json.
 - Local T35 isolation tests (1,097 passed) are not Azure resource acceptance.

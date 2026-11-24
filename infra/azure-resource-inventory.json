@@ -17,112 +17,112 @@
   "items": [
     {
       "type": "Microsoft.Resources/resourceGroups",
-      "category": "基盤",
+      "category": "Foundation",
       "proposed_quantity": "2-3",
-      "purpose": "管理分離",
+      "purpose": "Administrative separation",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Network/virtualNetworks",
-      "category": "ネットワーク",
+      "category": "Networking",
       "proposed_quantity": "1",
       "purpose": "Workload VNet",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Network/virtualNetworks/subnets",
-      "category": "ネットワーク",
+      "category": "Networking",
       "proposed_quantity": "4-5",
-      "purpose": "WAF/統合/Private Endpoints/worker",
+      "purpose": "WAF / app integration / Private Endpoints / worker subnets",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Network/applicationGateways",
-      "category": "ネットワーク",
+      "category": "Networking",
       "proposed_quantity": "1",
       "purpose": "Private WAF_v2 ingress",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies",
-      "category": "ネットワーク",
+      "category": "Networking",
       "proposed_quantity": "1",
       "purpose": "WAF rules",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Network/privateEndpoints",
-      "category": "ネットワーク",
+      "category": "Networking",
       "proposed_quantity": "multiple",
       "purpose": "App/Storage/Cosmos/AI/Search/etc",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Network/privateDnsZones",
-      "category": "ネットワーク",
+      "category": "Networking",
       "proposed_quantity": "multiple",
       "purpose": "Private Endpoint DNS",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Network/networkSecurityGroups",
-      "category": "ネットワーク",
+      "category": "Networking",
       "proposed_quantity": "3-4",
       "purpose": "Subnet network controls",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Network/virtualNetworkGateways",
-      "category": "ネットワーク",
+      "category": "Networking",
       "proposed_quantity": "shared-or-1",
       "purpose": "VPN/ER connectivity subject to existing Hub",
       "decision_status": "conditional"
     },
     {
       "type": "Microsoft.Web/serverfarms",
-      "category": "アプリ",
+      "category": "Application",
       "proposed_quantity": "1",
       "purpose": "Linux App Service Plan",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Web/sites",
-      "category": "アプリ",
+      "category": "Application",
       "proposed_quantity": "2",
       "purpose": "Web and API logical separation",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.App/managedEnvironments",
-      "category": "ワーカー",
+      "category": "Worker",
       "proposed_quantity": "1",
       "purpose": "Container Apps environment",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.App/containerApps",
-      "category": "ワーカー",
+      "category": "Worker",
       "proposed_quantity": "1",
       "purpose": "Document processing worker",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.ServiceBus/namespaces",
-      "category": "メッセージ",
+      "category": "Messaging",
       "proposed_quantity": "1",
       "purpose": "Queue namespace",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.ContainerRegistry/registries",
-      "category": "コンテナ",
+      "category": "Container",
       "proposed_quantity": "1",
       "purpose": "Image storage",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Storage/storageAccounts",
-      "category": "保存",
+      "category": "Storage",
       "proposed_quantity": "1",
       "purpose": "Document source and derivatives",
       "decision_status": "candidate"
@@ -136,7 +136,7 @@
     },
     {
       "type": "Microsoft.Search/searchServices",
-      "category": "検索",
+      "category": "Search",
       "proposed_quantity": "1",
       "purpose": "Full-text and policy filtered search",
       "decision_status": "candidate"
@@ -157,7 +157,7 @@
     },
     {
       "type": "Microsoft.KeyVault/vaults",
-      "category": "セキュリティ",
+      "category": "Security",
       "proposed_quantity": "1",
       "purpose": "Secrets, certificates, optional CMK",
       "decision_status": "candidate"
@@ -171,28 +171,28 @@
     },
     {
       "type": "Microsoft.OperationalInsights/workspaces",
-      "category": "監視",
+      "category": "Monitoring",
       "proposed_quantity": "1",
       "purpose": "Log Analytics",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Insights/components",
-      "category": "監視",
+      "category": "Monitoring",
       "proposed_quantity": "1-2",
       "purpose": "Application Insights",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Insights/metricAlerts",
-      "category": "監視",
+      "category": "Monitoring",
       "proposed_quantity": "multiple",
       "purpose": "Alert definitions",
       "decision_status": "candidate"
     },
     {
       "type": "Microsoft.Insights/diagnosticSettings",
-      "category": "監査",
+      "category": "Audit",
       "proposed_quantity": "per-resource",
       "purpose": "Audit and diagnostics",
       "decision_status": "candidate"
@@ -206,21 +206,21 @@
     },
     {
       "type": "Microsoft.Network/azureFirewalls",
-      "category": "追加候補",
+      "category": "Optional Candidate",
       "proposed_quantity": "0 or 1",
       "purpose": "Egress restrictions",
       "decision_status": "optional"
     },
     {
       "type": "Microsoft.Network/dnsResolvers",
-      "category": "追加候補",
+      "category": "Optional Candidate",
       "proposed_quantity": "0 or 1",
       "purpose": "Enterprise DNS bridging",
       "decision_status": "optional"
     },
     {
       "type": "Microsoft.ApiManagement/service",
-      "category": "追加候補",
+      "category": "Optional Candidate",
       "proposed_quantity": "0 or 1",
       "purpose": "API governance",
       "decision_status": "optional"

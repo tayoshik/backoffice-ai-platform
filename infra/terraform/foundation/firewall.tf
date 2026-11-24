@@ -21,13 +21,13 @@ resource "azurerm_public_ip" "firewall_egress" {
 }
 
 resource "azurerm_firewall_policy" "egress" {
-  count                   = var.enable_azure_firewall ? 1 : 0
-  name                    = "${var.firewall_name}-policy"
-  resource_group_name     = azurerm_resource_group.foundation.name
-  location                = azurerm_resource_group.foundation.location
-  sku                     = "Standard"
+  count                    = var.enable_azure_firewall ? 1 : 0
+  name                     = "${var.firewall_name}-policy"
+  resource_group_name      = azurerm_resource_group.foundation.name
+  location                 = azurerm_resource_group.foundation.location
+  sku                      = "Standard"
   threat_intelligence_mode = "Alert"
-  tags                    = local.common_tags
+  tags                     = local.common_tags
 }
 
 resource "azurerm_firewall" "egress" {

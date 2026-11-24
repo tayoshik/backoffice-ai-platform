@@ -11,5 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate draft inventory
         run: python3 scripts/validate_inventory.py
+      - name: Enforce English-only tracked files
+        run: python3 scripts/check_english_repository.py
       - name: Unit tests
         run: python3 -m unittest discover -s tests -v

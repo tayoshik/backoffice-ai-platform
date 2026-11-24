@@ -11,11 +11,11 @@ resource "azurerm_log_analytics_workspace" "security" {
 }
 
 resource "azurerm_monitor_diagnostic_setting" "firewall" {
-  count                           = var.enable_security_monitoring && var.enable_azure_firewall ? 1 : 0
-  name                            = "diag-azure-firewall"
-  target_resource_id              = azurerm_firewall.egress[0].id
-  log_analytics_workspace_id      = azurerm_log_analytics_workspace.security[0].id
-  log_analytics_destination_type  = "Dedicated"
+  count                          = var.enable_security_monitoring && var.enable_azure_firewall ? 1 : 0
+  name                           = "diag-azure-firewall"
+  target_resource_id             = azurerm_firewall.egress[0].id
+  log_analytics_workspace_id     = azurerm_log_analytics_workspace.security[0].id
+  log_analytics_destination_type = "Dedicated"
 
   enabled_log {
     category_group = "allLogs"

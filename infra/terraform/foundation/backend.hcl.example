@@ -1,0 +1,8 @@
+# EXAMPLE ONLY. Never commit filled-in state backend configuration.
+# Backend storage and private DNS connectivity must be pre-provisioned
+# and verified on a network-connected, OIDC-authenticated private CI runner.
+resource_group_name  = "REPLACE_WITH_APPROVED_STATE_RG"
+storage_account_name = "REPLACE_WITH_APPROVED_STATE_ACCOUNT"
+container_name       = "tfstate"
+key                  = "backoffice-ai/dev/foundation.tfstate"
+use_azuread_auth     = true

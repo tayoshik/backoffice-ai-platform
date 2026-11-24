@@ -41,7 +41,7 @@ class SecureTargetTests(unittest.TestCase):
                            ("https_traffic_only_enabled", "true"),
                            ("min_tls_version", '"TLS1_2"'),
                            ("versioning_enabled", "true")):
-            self.assertRegex(data, rf"(?m)^\\s*{key}\\s*=\\s*{value}\\s*$")
+            self.assertRegex(data, rf"(?m)^\s*{key}\s*=\s*{value}\s*$")
     def test_vault_security(self):
         data = read("secure_data.tf")
         for item in ("rbac_authorization_enabled      = true",

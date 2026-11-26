@@ -72,6 +72,7 @@ class TestSignedFoundationAssets(unittest.TestCase):
             "foundation_lock_sha256":"b"*64,
             "workload_lock_sha256":"c"*64,
             "expires_at":"2026-11-27T12:00:00Z",
+            "approved_observer_principal_id":"33333333-3333-4333-8333-333333333333",
             "inventory":copy.deepcopy(self.inventory),
         }
         self.observed={
@@ -140,6 +141,16 @@ class TestSignedFoundationAssets(unittest.TestCase):
         text=text.replace('"kind":"arm-observer-inventory",','"kind":"arm-observer-inventory","kind":"arm-observer-inventory",')
         (self.root/"observation.json").write_text(text)
         with self.assertRaises(AttestationError): self.verify()
+    def test_11_reject_unapproved_observer_identity_even_when_resigned(self):
+        self.observed["observer_principal_id"]="55555555-5555-4555-8555-555555555555"
+        self.write_pair()
+        with self.assertRaises(AttestationError): self.verify()
+
+    def test_12_reject_missing_approved_observer_identity_even_when_resigned(self):
+        self.approval.pop("approved_observer_principal_id")
+        self.write_pair()
+        with self.assertRaises(AttestationError): self.verify()
+
     def test_10_reject_missing_signature(self):
         (self.root/"observation.sig").unlink()
         with self.assertRaises(AttestationError): self.verify()

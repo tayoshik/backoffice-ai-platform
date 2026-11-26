@@ -35,16 +35,27 @@ resource "azurerm_linux_web_app" "web" {
       client_id                  = var.web_app_registration_client_id
       tenant_auth_endpoint       = format("https://login.microsoftonline.com/%s/v2.0/", var.entra_tenant_id)
       client_secret_setting_name = "OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID"
+      # User-delegated API scope; service-principal-only tokens are not user tokens.
+      login_parameters = {
+        scope = format("openid profile %s", var.api_delegated_scope)
+      }
     }
     login {
-      token_store_enabled = false
+      token_store_enabled = true
     }
   }
 
   lifecycle {
     precondition {
-      condition     = var.web_sso_approved && var.web_app_registration_client_id != var.api_app_registration_client_id
-      error_message = "BLOCKED: Web SSO app registration and its external managed-identity federation require independent approval; Web/API client IDs must differ."
+      condition = (
+        var.web_sso_approved &&
+        var.web_to_api_delegation_approved &&
+        var.web_app_registration_client_id != var.api_app_registration_client_id &&
+        contains(var.allowed_api_client_app_ids, var.web_app_registration_client_id) &&
+        contains(var.api_token_audiences, var.api_application_id_uri) &&
+        var.api_delegated_scope == format("%s/user_impersonation", var.api_application_id_uri)
+      )
+      error_message = "BLOCKED: Web FIC, delegation approval, scope, token storage policy and approved API client/audience must be independently verified."
     }
   }
 
@@ -68,6 +79,7 @@ resource "azurerm_linux_web_app" "web" {
     WEBSITE_PULL_IMAGE_OVER_VNET           = "true"
     WEBSITES_ENABLE_APP_SERVICE_STORAGE    = "false"
     API_PRIVATE_FQDN                       = azurerm_linux_web_app.api.default_hostname
+    API_RESOURCE_SCOPE                     = var.api_delegated_scope
     OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID = azurerm_user_assigned_identity.web.client_id
     APPLICATIONINSIGHTS_CONNECTION_STRING  = azurerm_application_insights.api.connection_string
   }

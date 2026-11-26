@@ -188,3 +188,26 @@ variable "web_sso_approved" {
   default     = false
   description = "Human review reference only; separate external attestation of Web MI FIC, callback URI and sign-in policy is mandatory."
 }
+
+# Entra permissions and admin consent are external, never auto-provisioned here.
+variable "api_application_id_uri" {
+  type        = string
+  description = "Exact approved API Application ID URI (starting with api://)."
+  validation {
+    condition     = startswith(var.api_application_id_uri, "api://") && length(var.api_application_id_uri) > 6
+    error_message = "Supply an approved API Application ID URI."
+  }
+}
+variable "api_delegated_scope" {
+  type        = string
+  description = "Exact user impersonation scope of the API app registration."
+  validation {
+    condition     = endswith(var.api_delegated_scope, "/user_impersonation")
+    error_message = "Provide approved API user_impersonation scope."
+  }
+}
+variable "web_to_api_delegation_approved" {
+  type        = bool
+  default     = false
+  description = "Human authorization for Web token store and end-user delegation; not self-certifying."
+}

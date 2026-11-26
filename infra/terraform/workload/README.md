@@ -159,3 +159,30 @@ https://learn.microsoft.com/en-us/azure/defender-for-cloud/introduction-malware-
   profiles x 3 operation families = 378 design cases. No real browser or
   physical device was executed. T106 source tests were committed first
   and intentionally Red in CI before this HCL change.
+
+## T107 Web-to-API user delegation HCL candidate (NOT real SUT Green)
+
+- Web AuthV2 requests an exact Entra delegated API scope at interactive
+  login. The downstream API app must expose user_impersonation and a
+  security owner must grant and verify user or admin consent.
+- App Service Web token store is enabled for provider-token retrieval, but
+  rollout is BLOCKED by default through web_to_api_delegation_approved=false
+  and the existing externally reviewed deployment restrictions.
+- Client application allowlist must include the Web application client ID;
+  API audiences must include the API Application ID URI.
+- DELEGATED_ACTOR_SUBJECT_REQUIRED: the actual user-bound bearer must
+  preserve oid, tid, aud, scp, azp and subject as applicable.
+- NO_CLIENT_CREDENTIALS_AS_USER: never treat a managed identity or daemon
+  token as authorization to a human user's document.
+- NO_RAW_TOKEN_IN_LOGS: never record access/refresh/ID tokens in telemetry,
+  Playwright traces, HTTP logs, or GitHub Actions.
+- AUTH_ME_BROWSER_EXPOSURE_REVIEW_REQUIRED: the enabled App Service token
+  store can expose provider tokens via an authenticated /.auth/me response.
+  Approve cookie/session security, CSRF protections, CSP, logout, consent,
+  token refresh, incident handling, and client token exposure prevention.
+- An operator setting a Terraform boolean is NOT formal security approval.
+  Real sign-in, Federated Identity Credential, exact registered scope,
+  application token delegation and document-level 401/403/IDOR are P0 OPEN.
+- Step1 contains 42 provisional actors x three emulated browser profiles x
+  four operation families (504 design-only scenarios), with real SUT
+  browser executions 0. T107 tests are offline source assertions only.

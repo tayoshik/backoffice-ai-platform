@@ -51,5 +51,53 @@ class TestSourceGates(unittest.TestCase):
         self.assertIn('COSMOS_CONTAINER', web)
         self.assertIn('OPENAI_DEPLOYMENT', web)
 
+class TestActorAPIEntraAndPublishing(unittest.TestCase):
+    """Step-1 contract: viewers may not bypass API token validation.
+
+    Static checks only. Real 401/403, token cryptography, and 42 actor
+    authorization still require separately approved, real SUT tests.
+    """
+
+    def sections(self):
+        source = hcl("web_api_worker.tf")
+        web = source.split('resource "azurerm_linux_web_app" "web" {', 1)[1].split(
+            'resource "azurerm_linux_web_app" "api" {', 1)[0]
+        api = source.split('resource "azurerm_linux_web_app" "api" {', 1)[1].split(
+            'resource "azurerm_container_app_environment" "worker" {', 1)[0]
+        return web, api
+
+    def test_01_web_api_disable_ftp_and_webdeploy_basic_credentials(self):
+        for service in self.sections():
+            self.assertRegex(service, r'ftp_publish_basic_authentication_enabled\s*=\s*false')
+            self.assertRegex(service, r'webdeploy_publish_basic_authentication_enabled\s*=\s*false')
+
+    def test_02_api_requires_entra_and_denies_anonymous_requests(self):
+        _, api = self.sections()
+        self.assertIn('auth_settings_v2 {', api)
+        self.assertRegex(api, r'auth_enabled\s*=\s*true')
+        self.assertRegex(api, r'require_authentication\s*=\s*true')
+        self.assertRegex(api, r'unauthenticated_action\s*=\s*"Return401"')
+        self.assertIn('active_directory_v2 {', api)
+
+    def test_03_api_tenant_audience_and_client_allowlist_are_external(self):
+        _, api = self.sections()
+        vars_hcl = hcl("variables.tf")
+        self.assertIn('variable "entra_tenant_id"', vars_hcl)
+        self.assertIn('variable "api_app_registration_client_id"', vars_hcl)
+        self.assertIn('variable "allowed_api_client_app_ids"', vars_hcl)
+        self.assertIn('var.entra_tenant_id', api)
+        self.assertIn('var.api_app_registration_client_id', api)
+        self.assertIn('jwt_allowed_client_applications', api)
+        self.assertIn('allowed_audiences', api)
+        self.assertIn('token_store_enabled = false', api)
+
+    def test_04_private_registry_image_pull_uses_provider_property(self):
+        for service in self.sections():
+            self.assertRegex(service, r'vnet_image_pull_enabled\s*=\s*true')
+
+    def test_05_api_probes_do_not_assume_anonymous_healthz_under_401(self):
+        _, api = self.sections()
+        self.assertNotIn('health_check_path = "/healthz"', api)
+
 if __name__ == "__main__":
     unittest.main()

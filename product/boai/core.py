@@ -102,6 +102,8 @@ def initialize(db):
           department INTEGER NOT NULL, action TEXT NOT NULL, doc_id TEXT, result TEXT NOT NULL
         )""")
         # Only synthetic actors are seeded. No real Entra identity mapping is assumed.
+        from . import bulk
+        bulk.initialize(db)
         for i in range(14):
             for j, role in enumerate(ROLES):
                 actor = f"ACT-{i * 3 + j + 1:02d}"

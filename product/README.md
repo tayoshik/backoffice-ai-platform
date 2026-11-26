@@ -83,3 +83,23 @@ On the Web server, requests under `/api/v1/...` are proxied to the loopback API 
 - Integrate Entra identity through verified, platform-protected authentication and user-delegation, not the dev HMAC token.
 - Replace synthetic scan marker with independently authenticated Defender results and source generation pinning; replace extractive previews with approved Azure OpenAI inference.
 - Execute ST and UAT on an approved nonproduction product build, sign results, then reassess release.
+
+
+## T117: bulk ingestion with long-running local Worker (development only)
+
+The loopback-only Web page now supports selecting many `.txt` / `.md` files, one HTTP request per document. The browser shows a progress ledger, and the importer uses per-item idempotency keys; if a tab closes before an upload finishes, re-select the same files and an **OPEN** batch to retry safely. The browser cannot continue submitting files after it has closed. Files already acknowledged by the server are durably recorded in local SQLite and the Worker can process them after the tab closes.
+
+`bash start_local.sh` now stores the development database under `${XDG_STATE_HOME:-$HOME/.local/state}/backoffice-ai-dev/boai.sqlite3` (or explicitly set `BOAI_LOCAL_DB`). Stopping and restarting this script retains the database; a new synthetic session is created because the local HMAC key is regenerated. Protect the host; do not upload real internal documents.
+
+Each accepted item is committed separately and the batch can be sealed when all files are submitted. The Worker consumes staged items, atomically creates document + ACL + processing job, and then processes each job. Batch progress reports accepted, waiting, imported, processed, quarantined, duplicate and failed counters. An interrupted importer lease can be reclaimed; retries use bounded exponential backoff. A bounded 2000-item staged-queue watermark returns HTTP 429 for backpressure while the Worker catches up. No promise of infinite throughput, storage or uninterrupted processing is made.
+
+Limitations: each `.txt`/`.md` file must be at most **64 KiB** in UTF-8; no PDF/DOCX/XLSX/ZIP parsing, virus protection, OCR, generative summarization or large-file streaming is implemented. The local SQLite file stores plaintext synthetic document content. Status `COMPLETED` means development-only extractive previews finished, not an enterprise processing or security acceptance. Azure durable queues/outbox, real scanning, deployment monitoring and human UAT remain blocked.
+
+Test (offline):
+
+```bash
+cd product
+python3 -m unittest discover -s tests -v
+```
+
+Test of 1000 small synthetic files, restart/reclaim, idempotency, CSRF/ACL, backpressure and denied access is included in `tests/test_bulk.py` and `tests/test_bulk_http.py`.

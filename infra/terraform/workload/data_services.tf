@@ -101,11 +101,11 @@ resource "azurerm_search_service" "documents" {
 }
 
 resource "azurerm_security_center_storage_defender" "documents" {
-  count                                      = var.enable_storage_defender ? 1 : 0
-  storage_account_id                         = data.azurerm_storage_account.documents.id
-  malware_scanning_on_upload_enabled         = true
+  count                                       = var.enable_storage_defender ? 1 : 0
+  storage_account_id                          = data.azurerm_storage_account.documents.id
+  malware_scanning_on_upload_enabled          = true
   malware_scanning_on_upload_cap_gb_per_month = var.defender_scan_cap_gb
-  sensitive_data_discovery_enabled           = false
+  sensitive_data_discovery_enabled            = false
   scan_results_event_grid_topic_id            = var.enable_defender_event_delivery ? azurerm_eventgrid_topic.scan_results[0].id : null
-  depends_on                                 = [terraform_data.approval_gate]
+  depends_on                                  = [terraform_data.approval_gate]
 }

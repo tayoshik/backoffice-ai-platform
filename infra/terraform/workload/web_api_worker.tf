@@ -24,11 +24,11 @@ resource "azurerm_linux_web_app" "web" {
     identity_ids = [azurerm_user_assigned_identity.web.id]
   }
   site_config {
-    always_on                                   = true
-    ftps_state                                  = "Disabled"
-    health_check_path                           = "/healthz"
-    vnet_route_all_enabled                      = true
-    container_registry_use_managed_identity     = true
+    always_on                                     = true
+    ftps_state                                    = "Disabled"
+    health_check_path                             = "/healthz"
+    vnet_route_all_enabled                        = true
+    container_registry_use_managed_identity       = true
     container_registry_managed_identity_client_id = azurerm_user_assigned_identity.web.client_id
     application_stack {
       docker_image_name   = var.web_image
@@ -36,10 +36,10 @@ resource "azurerm_linux_web_app" "web" {
     }
   }
   app_settings = {
-    WEBSITES_PORT                = "8080"
-    WEBSITE_PULL_IMAGE_OVER_VNET = "true"
+    WEBSITES_PORT                       = "8080"
+    WEBSITE_PULL_IMAGE_OVER_VNET        = "true"
     WEBSITES_ENABLE_APP_SERVICE_STORAGE = "false"
-    API_PRIVATE_FQDN             = azurerm_linux_web_app.api.default_hostname
+    API_PRIVATE_FQDN                    = azurerm_linux_web_app.api.default_hostname
   }
   depends_on = [azurerm_role_assignment.web_acr_pull]
 }
@@ -60,11 +60,11 @@ resource "azurerm_linux_web_app" "api" {
     identity_ids = [azurerm_user_assigned_identity.api.id]
   }
   site_config {
-    always_on                                   = true
-    ftps_state                                  = "Disabled"
-    health_check_path                           = "/healthz"
-    vnet_route_all_enabled                      = true
-    container_registry_use_managed_identity     = true
+    always_on                                     = true
+    ftps_state                                    = "Disabled"
+    health_check_path                             = "/healthz"
+    vnet_route_all_enabled                        = true
+    container_registry_use_managed_identity       = true
     container_registry_managed_identity_client_id = azurerm_user_assigned_identity.api.client_id
     application_stack {
       docker_image_name   = var.api_image
@@ -72,19 +72,19 @@ resource "azurerm_linux_web_app" "api" {
     }
   }
   app_settings = {
-    WEBSITES_PORT                = "8080"
-    WEBSITE_PULL_IMAGE_OVER_VNET = "true"
+    WEBSITES_PORT                       = "8080"
+    WEBSITE_PULL_IMAGE_OVER_VNET        = "true"
     WEBSITES_ENABLE_APP_SERVICE_STORAGE = "false"
-    AZURE_CLIENT_ID              = azurerm_user_assigned_identity.api.client_id
-    COSMOS_ENDPOINT              = azurerm_cosmosdb_account.documents.endpoint
-    COSMOS_DATABASE              = azurerm_cosmosdb_sql_database.application.name
-    COSMOS_CONTAINER             = azurerm_cosmosdb_sql_container.document_outbox.name
-    SERVICEBUS_NAMESPACE         = azurerm_servicebus_namespace.jobs.name
-    SERVICEBUS_QUEUE             = azurerm_servicebus_queue.document_jobs.name
-    SEARCH_ENDPOINT              = format("https://%s.search.windows.net", azurerm_search_service.documents.name)
-    BLOB_ENDPOINT                = data.azurerm_storage_account.documents.primary_blob_endpoint
-    QUARANTINE_CONTAINER         = azurerm_storage_container.quarantine.name
-    PROCESSED_CONTAINER          = azurerm_storage_container.processed.name
+    AZURE_CLIENT_ID                     = azurerm_user_assigned_identity.api.client_id
+    COSMOS_ENDPOINT                     = azurerm_cosmosdb_account.documents.endpoint
+    COSMOS_DATABASE                     = azurerm_cosmosdb_sql_database.application.name
+    COSMOS_CONTAINER                    = azurerm_cosmosdb_sql_container.document_outbox.name
+    SERVICEBUS_NAMESPACE                = azurerm_servicebus_namespace.jobs.name
+    SERVICEBUS_QUEUE                    = azurerm_servicebus_queue.document_jobs.name
+    SEARCH_ENDPOINT                     = format("https://%s.search.windows.net", azurerm_search_service.documents.name)
+    BLOB_ENDPOINT                       = data.azurerm_storage_account.documents.primary_blob_endpoint
+    QUARANTINE_CONTAINER                = azurerm_storage_container.quarantine.name
+    PROCESSED_CONTAINER                 = azurerm_storage_container.processed.name
   }
   depends_on = [azurerm_role_assignment.api_acr_pull]
 }

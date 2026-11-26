@@ -1,13 +1,13 @@
 # DNS zone ownership must be approved: these zones must not duplicate hub-managed zones.
 locals {
   workload_private_dns_zones = {
-    web       = "privatelink.azurewebsites.net"
-    acr       = "privatelink.azurecr.io"
-    cosmos    = "privatelink.documents.azure.com"
+    web        = "privatelink.azurewebsites.net"
+    acr        = "privatelink.azurecr.io"
+    cosmos     = "privatelink.documents.azure.com"
     servicebus = "privatelink.servicebus.windows.net"
-    search    = "privatelink.search.windows.net"
-    openai    = "privatelink.openai.azure.com"
-    cognitive = "privatelink.cognitiveservices.azure.com"
+    search     = "privatelink.search.windows.net"
+    openai     = "privatelink.openai.azure.com"
+    cognitive  = "privatelink.cognitiveservices.azure.com"
   }
 }
 resource "azurerm_private_dns_zone" "workload" {

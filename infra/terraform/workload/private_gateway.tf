@@ -16,7 +16,7 @@ resource "azurerm_web_application_firewall_policy" "private" {
       version = "2.1"
     }
   }
-  tags = local.common_tags
+  tags       = local.common_tags
   depends_on = [terraform_data.approval_gate]
 }
 

@@ -11,19 +11,19 @@ variable "foundation_log_analytics_name" { type = string }
 variable "foundation_storage_account_name" { type = string }
 variable "foundation_key_vault_name" { type = string }
 variable "foundation_app_integration_subnet_name" {
-  type = string
+  type    = string
   default = "snet-app-integration"
 }
 variable "foundation_private_endpoint_subnet_name" {
-  type = string
+  type    = string
   default = "snet-private-endpoints"
 }
 variable "foundation_container_apps_subnet_name" {
-  type = string
+  type    = string
   default = "snet-container-apps"
 }
 variable "foundation_gateway_subnet_name" {
-  type = string
+  type    = string
   default = "snet-appgw"
 }
 variable "prefix" {
@@ -39,15 +39,15 @@ variable "approval_reference" {
   description = "External authoritative change-control reference; not proof of validity."
 }
 variable "environment_approved" {
-  type = bool
+  type    = bool
   default = false
 }
 variable "actor_tdd_step2_approved" {
-  type = bool
+  type    = bool
   default = false
 }
 variable "private_dns_approved" {
-  type = bool
+  type    = bool
   default = false
 }
 variable "web_image" {
@@ -83,27 +83,27 @@ variable "openai_capacity" {
   }
 }
 variable "enable_private_gateway" {
-  type = bool
+  type    = bool
   default = false
 }
 variable "gateway_private_ip" {
-  type = string
+  type    = string
   default = ""
 }
 variable "gateway_certificate_secret_id" {
-  type = string
+  type    = string
   default = ""
 }
 variable "enable_storage_defender" {
-  type = bool
+  type    = bool
   default = false
 }
 variable "defender_scan_cap_gb" {
-  type = number
+  type    = number
   default = 100
 }
 variable "tags" {
-  type = map(string)
+  type    = map(string)
   default = {}
 }
 

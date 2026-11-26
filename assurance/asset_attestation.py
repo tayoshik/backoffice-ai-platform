@@ -159,7 +159,7 @@ def validate_bundle(*,approval_path,approval_sig_path,approver_pubkey_path,
     o=read_signed_json(observation_path)
     keys(a,["schema","kind","change_id","git_commit","tenant_id",
         "subscription_id","foundation_lock_sha256","workload_lock_sha256",
-        "expires_at","inventory"],"approval")
+        "expires_at","approved_observer_principal_id","inventory"],"approval")
     keys(o,["schema","kind","change_id","git_commit","tenant_id",
         "subscription_id","observed_at","observer_principal_id","source",
         "inventory"],"observation")
@@ -173,7 +173,10 @@ def validate_bundle(*,approval_path,approval_sig_path,approver_pubkey_path,
         if a[k]!=o[k]: reject("tenant/change/source mismatch")
     for k in ("tenant_id","subscription_id"):
         uuid_valid(a[k])
+    uuid_valid(a["approved_observer_principal_id"])
     uuid_valid(o["observer_principal_id"])
+    if a["approved_observer_principal_id"].lower()!=o["observer_principal_id"].lower():
+        reject("observer Entra principal not pinned by signed approval")
     if not GIT_SHA.fullmatch(str(current_commit)) or a["git_commit"]!=current_commit:
         reject("signed source commit not current checkout")
     for k,actual in (("foundation_lock_sha256",foundation_lock_sha256),

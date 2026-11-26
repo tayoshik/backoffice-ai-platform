@@ -12,6 +12,10 @@ on:
       - "tests/test_web_api_delegation.py"
       - "tests/test_t108_operational_defense.py"
       - "tests/test_t109_foundation_contract.py"
+      - "tests/test_t110_asset_attestation.py"
+      - "assurance/asset_attestation.py"
+      - "scripts/check_t110_attestation.py"
+      - "infra/terraform/T110_SIGNED_ASSET_ATTESTATION.md"
       - "assurance/actor_tdd/api_delegation_scenarios.mjs"
       - "assurance/actor_tdd/api_delegation_scenarios.test.mjs"
       - "assurance/actor_tdd/playwright_api_delegation.spec.mjs"
@@ -32,6 +36,10 @@ on:
       - "tests/test_web_api_delegation.py"
       - "tests/test_t108_operational_defense.py"
       - "tests/test_t109_foundation_contract.py"
+      - "tests/test_t110_asset_attestation.py"
+      - "assurance/asset_attestation.py"
+      - "scripts/check_t110_attestation.py"
+      - "infra/terraform/T110_SIGNED_ASSET_ATTESTATION.md"
       - "assurance/actor_tdd/api_delegation_scenarios.mjs"
       - "assurance/actor_tdd/api_delegation_scenarios.test.mjs"
       - "assurance/actor_tdd/playwright_api_delegation.spec.mjs"
@@ -73,6 +81,8 @@ jobs:
         run: python3 -m unittest discover -s tests -p "test_t108_operational_defense.py" -v
       - name: T109 foundation-workload preflight contract source checks
         run: python3 -m unittest discover -s tests -p "test_t109_foundation_contract.py" -v
+      - name: T110 signed Foundation asset inventory source-first checks
+        run: python3 -m unittest discover -s tests -p "test_t110_asset_attestation.py" -v
       - name: Assert tracked HCL formatting
         run: terraform -chdir=infra/terraform/workload fmt -recursive -check -diff
       - name: Terraform init without state backend or Azure login

@@ -1,0 +1,41 @@
+name: T116 Python stdlib Azure REST contracts (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_azure_rest.py'
+      - 'docs/T116_AZURE_STDLIB_REST_ADAPTERS.md'
+      - '.github/workflows/t116-python-azure-rest-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_azure_rest.py'
+      - 'docs/T116_AZURE_STDLIB_REST_ADAPTERS.md'
+      - '.github/workflows/t116-python-azure-rest-offline.yml'
+permissions:
+  contents: read
+jobs:
+  no-azure-stdlib-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python 3 stdlib syntax
+        run: python3 -m py_compile product/boai/azure_rest.py
+      - name: T116 no-credential Azure protocol mocks
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_azure_rest.py' -v
+      - name: T115 local application regression (no Azure)
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_product_core.py' -v
+          python3 -m unittest discover -s tests -p 'test_http_local.py' -v
+      - name: Unchanged release readiness
+        run: |
+          PYTHONPATH=product python3 - <<'PYCODE'
+          from boai.azure_rest import azure_readiness
+          assert azure_readiness()['release'] == 'NO_GO'
+          assert azure_readiness()['cosmos_atomic_document_outbox'] == 'NOT_IMPLEMENTED'
+          print('NO_GO — no Azure token, no Azure calls')
+          PYCODE

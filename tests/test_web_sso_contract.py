@@ -29,13 +29,15 @@ class WebSSOContract(unittest.TestCase):
         self.assertIn('var.web_sso_approved',section())
         self.assertIn('var.api_app_registration_client_id',section())
 
-    def test_03_no_plain_client_secret_or_token_store(self):
+    def test_03_no_plain_client_secret_and_approved_token_store(self):
         s=section()
         self.assertRegex(s,r'client_secret_setting_name\s*=\s*"OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID"')
         self.assertIn('OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID',s)
         self.assertIn('azurerm_user_assigned_identity.web.client_id',s)
         self.assertNotRegex(s,r'(?m)^\s*client_secret\s*=')
-        self.assertIn('token_store_enabled = false',s)
+        self.assertIn('token_store_enabled = true',s)
+        self.assertIn('var.web_to_api_delegation_approved',s)
+        self.assertNotRegex(s,r'(?m)^\s*client_secret\s*=')
 
     def test_04_health_probe_cannot_be_anonymous_exception_to_protected_web(self):
         s=section()

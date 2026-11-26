@@ -1,0 +1,66 @@
+name: T113 actor and worker contract tests (offline only)
+on:
+  push:
+    branches:
+      - audit/t113-actor-worker-contract-20261127
+    paths:
+      - 'assurance/t113_actor_readiness.mjs'
+      - 'assurance/t113_worker_reference.py'
+      - 'tests/test_t113_actor_readiness.mjs'
+      - 'tests/test_t113_worker_reference.py'
+      - 'scripts/check_t113_actor_readiness.mjs'
+      - 'scripts/check_t113_worker_reference.py'
+      - 'docs/T113_ACTOR_WORKER_FAULT_CONTRACT.md'
+      - '.github/workflows/t113-contract-offline.yml'
+  pull_request:
+    paths:
+      - 'assurance/t113_actor_readiness.mjs'
+      - 'assurance/t113_worker_reference.py'
+      - 'tests/test_t113_actor_readiness.mjs'
+      - 'tests/test_t113_worker_reference.py'
+      - 'scripts/check_t113_actor_readiness.mjs'
+      - 'scripts/check_t113_worker_reference.py'
+      - 'docs/T113_ACTOR_WORKER_FAULT_CONTRACT.md'
+      - '.github/workflows/t113-contract-offline.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Actor T97/T106/T107 matrices; synthetic negative tests
+        run: node --test tests/test_t113_actor_readiness.mjs
+      - name: Worker fault-injection reference; synthetic only
+        run: python3 -m unittest discover -s tests -p 'test_t113_worker_reference.py' -v
+      - name: Produce sanitized, nonapproval design and reference receipts
+        run: |
+          node scripts/check_t113_actor_readiness.mjs > t113_actor_design.json
+          python3 scripts/check_t113_worker_reference.py > t113_worker_scope.json
+          python3 - <<'PY'
+          import json
+          a=json.load(open('t113_actor_design.json'))
+          b=json.load(open('t113_worker_scope.json'))
+          assert a['distinct_design_case_ids']==1260
+          assert a['real_sut_execution']=='NOT_EXECUTED'
+          assert a['formal_st_approval']=='0/20'
+          assert a['release_gate']=='NO_GO'
+          assert b['real_sut_execution']=='NOT_EXECUTED'
+          assert b['external_distributed_atomicity']=='NOT_PROVEN'
+          assert b['release_gate']=='NO_GO'
+          print('T113 DESIGN_OK + REFERENCE_OK; PRODUCT NOT TESTED; NO-GO')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t113-offline-receipts
+          path: |
+            t113_actor_design.json
+            t113_worker_scope.json
+          retention-days: 14

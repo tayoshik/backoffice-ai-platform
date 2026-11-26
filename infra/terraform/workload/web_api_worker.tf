@@ -1,0 +1,162 @@
+resource "azurerm_service_plan" "web" {
+  name                = format("%s-linux-plan", var.prefix)
+  resource_group_name = local.resource_group_name
+  location            = local.location
+  os_type             = "Linux"
+  sku_name            = "P1v3"
+  tags                = local.common_tags
+  depends_on          = [terraform_data.approval_gate]
+}
+
+resource "azurerm_linux_web_app" "web" {
+  name                          = format("%s-web", var.prefix)
+  resource_group_name           = local.resource_group_name
+  location                      = local.location
+  service_plan_id               = azurerm_service_plan.web.id
+  https_only                    = true
+  public_network_access_enabled = false
+  virtual_network_subnet_id     = data.azurerm_subnet.integration.id
+  client_affinity_enabled       = false
+  tags                          = local.common_tags
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.web.id]
+  }
+  site_config {
+    always_on                                   = true
+    ftps_state                                  = "Disabled"
+    health_check_path                           = "/healthz"
+    vnet_route_all_enabled                      = true
+    container_registry_use_managed_identity     = true
+    container_registry_managed_identity_client_id = azurerm_user_assigned_identity.web.client_id
+    application_stack {
+      docker_image_name   = var.web_image
+      docker_registry_url = format("https://%s", azurerm_container_registry.app.login_server)
+    }
+  }
+  app_settings = {
+    WEBSITES_PORT                = "8080"
+    WEBSITE_PULL_IMAGE_OVER_VNET = "true"
+    WEBSITES_ENABLE_APP_SERVICE_STORAGE = "false"
+    API_PRIVATE_FQDN             = azurerm_linux_web_app.api.default_hostname
+  }
+  depends_on = [azurerm_role_assignment.web_acr_pull]
+}
+
+resource "azurerm_linux_web_app" "api" {
+  name                          = format("%s-api", var.prefix)
+  resource_group_name           = local.resource_group_name
+  location                      = local.location
+  service_plan_id               = azurerm_service_plan.web.id
+  https_only                    = true
+  public_network_access_enabled = false
+  virtual_network_subnet_id     = data.azurerm_subnet.integration.id
+  client_affinity_enabled       = false
+  tags                          = local.common_tags
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.api.id]
+  }
+  site_config {
+    always_on                                   = true
+    ftps_state                                  = "Disabled"
+    health_check_path                           = "/healthz"
+    vnet_route_all_enabled                      = true
+    container_registry_use_managed_identity     = true
+    container_registry_managed_identity_client_id = azurerm_user_assigned_identity.api.client_id
+    application_stack {
+      docker_image_name   = var.api_image
+      docker_registry_url = format("https://%s", azurerm_container_registry.app.login_server)
+    }
+  }
+  app_settings = {
+    WEBSITES_PORT                = "8080"
+    WEBSITE_PULL_IMAGE_OVER_VNET = "true"
+    WEBSITES_ENABLE_APP_SERVICE_STORAGE = "false"
+    AZURE_CLIENT_ID              = azurerm_user_assigned_identity.api.client_id
+    COSMOS_ENDPOINT              = azurerm_cosmosdb_account.documents.endpoint
+    COSMOS_DATABASE              = azurerm_cosmosdb_sql_database.application.name
+    COSMOS_CONTAINER             = azurerm_cosmosdb_sql_container.document_outbox.name
+    SERVICEBUS_NAMESPACE         = azurerm_servicebus_namespace.jobs.name
+    SERVICEBUS_QUEUE             = azurerm_servicebus_queue.document_jobs.name
+    SEARCH_ENDPOINT              = format("https://%s.search.windows.net", azurerm_search_service.documents.name)
+    BLOB_ENDPOINT                = data.azurerm_storage_account.documents.primary_blob_endpoint
+  }
+  depends_on = [azurerm_role_assignment.api_acr_pull]
+}
+
+resource "azurerm_container_app_environment" "worker" {
+  name                           = format("%s-cae", var.prefix)
+  location                       = local.location
+  resource_group_name            = local.resource_group_name
+  log_analytics_workspace_id     = data.azurerm_log_analytics_workspace.foundation.id
+  infrastructure_subnet_id       = data.azurerm_subnet.container_apps.id
+  internal_load_balancer_enabled = true
+  tags                           = local.common_tags
+  depends_on                     = [terraform_data.approval_gate]
+}
+
+# Continuous queue receiver: the application code polls Service Bus via MI.
+# This is NOT a declarative KEDA queue-triggered job, and no job Red/Green is claimed.
+resource "azurerm_container_app" "worker" {
+  name                         = format("%s-worker", var.prefix)
+  container_app_environment_id = azurerm_container_app_environment.worker.id
+  resource_group_name          = local.resource_group_name
+  revision_mode                = "Single"
+  tags                         = local.common_tags
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.worker.id]
+  }
+  registry {
+    server   = azurerm_container_registry.app.login_server
+    identity = azurerm_user_assigned_identity.worker.id
+  }
+  template {
+    min_replicas = 1
+    max_replicas = 2
+
+    container {
+      name   = "worker"
+      image  = format("%s/%s", azurerm_container_registry.app.login_server, var.worker_image)
+      cpu    = 0.5
+      memory = "1Gi"
+      env {
+        name  = "AZURE_CLIENT_ID"
+        value = azurerm_user_assigned_identity.worker.client_id
+      }
+      env {
+        name  = "SERVICEBUS_FQDN"
+        value = format("%s.servicebus.windows.net", azurerm_servicebus_namespace.jobs.name)
+      }
+      env {
+        name  = "SERVICEBUS_QUEUE"
+        value = azurerm_servicebus_queue.document_jobs.name
+      }
+      env {
+        name  = "SERVICEBUS_SCAN_QUEUE"
+        value = azurerm_servicebus_queue.scan_results.name
+      }
+      env {
+        name  = "COSMOS_ENDPOINT"
+        value = azurerm_cosmosdb_account.documents.endpoint
+      }
+      env {
+        name  = "SEARCH_ENDPOINT"
+        value = format("https://%s.search.windows.net", azurerm_search_service.documents.name)
+      }
+      env {
+        name  = "OPENAI_ENDPOINT"
+        value = azurerm_cognitive_account.openai.endpoint
+      }
+      env {
+        name  = "DOCINTEL_ENDPOINT"
+        value = azurerm_cognitive_account.document_intelligence.endpoint
+      }
+    }
+  }
+  depends_on = [azurerm_role_assignment.worker_acr_pull]
+}

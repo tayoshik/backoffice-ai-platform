@@ -1,0 +1,33 @@
+name: Validate Terraform workload HCL (offline)
+on:
+  push:
+    branches:
+      - feature/terraform-workload-complete-20261126
+    paths:
+      - "infra/terraform/workload/**"
+      - "scripts/check_workload_static.py"
+      - ".github/workflows/workload-validate.yml"
+  pull_request:
+    paths:
+      - "infra/terraform/workload/**"
+      - "scripts/check_workload_static.py"
+      - ".github/workflows/workload-validate.yml"
+permissions:
+  contents: read
+jobs:
+  terraform-workload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.12.2"
+      - name: Safety and source contract audit
+        run: python3 scripts/check_workload_static.py
+      - name: Format workload in ephemeral checkout
+        run: terraform -chdir=infra/terraform/workload fmt -recursive
+      - name: Terraform init without state backend or Azure login
+        run: terraform -chdir=infra/terraform/workload init -backend=false -input=false -no-color
+      - name: Provider-schema validation without Azure login
+        run: terraform -chdir=infra/terraform/workload validate -no-color

@@ -1,0 +1,87 @@
+# Nonproduction BackOffice AI Workload: Terraform HCL
+
+Status: **REVIEW ONLY / HCL CANDIDATE / NOT DEPLOYED / NOT APPROVED**.
+
+## Architecture
+
+This root is a separate Terraform state from the foundation root on Draft
+PR #1. It **reads**, and never recreates, the foundation resource group,
+VNet, delegated subnets, private Storage, Key Vault and Log Analytics.
+
+Defined in HCL:
+- Two private Linux Web Apps (Web/API) with TLS, outbound VNet integration,
+  pinned digest images, managed identities and ACR pull roles.
+- Premium ACR, Service Bus with jobs and scan-results queues, Cosmos NoSQL
+  with **one document/outbox container** partitioned by application-supplied
+  `partitionKey`, and AI Search with local keys disabled.
+- An internal Container Apps environment and continuous Worker receiver
+  (one or two replicas, not a scale-to-zero event-triggered Job).
+- OpenAI, its approved model deployment, Document Intelligence and RBAC.
+- Private Endpoints and DNS zones for Web, API, ACR, Cosmos, Service Bus,
+  Search, OpenAI and Document Intelligence.
+- Application Insights and diagnostic settings routed to the existing
+  Log Analytics workspace.
+- Optional Defender for Storage on-upload scanning plus Event Grid topic,
+  subscription and Service Bus scan-results queue.
+- Optional private WAF_v2 Application Gateway with an external Key Vault
+  certificate; a reviewed private-only deployment mode is required.
+
+## Preconditions (not encoded as arbitrary strings of trust)
+
+1. Actor-first Step1/Step2 TDD definitions exist, but **real-SUT Red is
+   NOT EXECUTED**. Canonical ST20 approvals are 0/20.
+2. A real change-control system, authorized owner, corporate IPAM, DNS,
+   ACR artifact digests, model quota, tenant/subscription, P0 RBAC and
+   security approvals must be independently verified before plan/apply.
+3. The foundation root must be **actually deployed** with private Storage,
+   Key Vault and monitoring enabled. Data lookups will fail otherwise.
+4. Use a private authorized OIDC runner and already secured remote state
+   backend. No AZ CLI login, local credential files or broad RBAC role.
+5. All artifacts, private DNS and downstream services require real
+   connectivity/identity tests. No Terraform schema result is an Azure
+   acceptance result.
+
+## Important network/approval limitations
+
+Defender's scan results cannot be sent to a private-only Event Grid custom
+topic. Both `enable_storage_defender` and
+`enable_defender_event_delivery` default to false. Enabling the event
+delivery requires `defender_public_topic_exception_approved=true`,
+**an explicit external security exception**, and an actual publisher
+delivery test; public delivery is not silently enabled.
+
+The current definition assumes it can create the new private DNS zones.
+If shared DNS zones are owned by the corporate hub, reconcile/import
+them before apply; never create duplicate authoritative zones.
+Azure Monitor Private Link, subscription Defender pricing and policy,
+managed TLS certificate issuance, enterprise DNS forwarding, enterprise
+identity claim mappings, Search index schemas, Cosmos container item
+semantics, Worker code, and complete UAT evidence remain external/open.
+
+No public ingress exists for Web/API or Container Apps. Optional private
+App Gateway requires regional/feature support and IPAM and certificate
+approval. Private Endpoints alone do not prove end-to-end reachability.
+
+## Commands: source review / offline validation only
+
+~~~bash
+terraform -chdir=infra/terraform/workload fmt -check
+terraform -chdir=infra/terraform/workload init -backend=false -input=false
+terraform -chdir=infra/terraform/workload validate -no-color
+python3 scripts/check_workload_static.py
+~~~
+
+A credentialed plan/apply/destroy requires separate change approval and
+environment-specific values; never use the *.example file unchanged.
+No GitHub Action here authenticates to Azure or applies resources.
+
+## Source and TDD traceability
+
+- Actor and REST contract source: T97/T101 actor-driven TDD code, PR #4.
+- Source pin/acceptance: T95-T100, 8 P0 semantic ST crosswalk candidates.
+- Foundation: draft PR #1, commit f0076ce33c2f9f3d641ea0615924eb487d677f94.
+- Existing actual Azure service code and images are **not included**.
+- Real-SUT/real-device Green = **0**. Release remains **NO-GO**.
+
+Reference:
+https://learn.microsoft.com/en-us/azure/defender-for-cloud/introduction-malware-scanning

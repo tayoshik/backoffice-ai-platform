@@ -15,7 +15,7 @@ resource "azurerm_private_dns_zone" "workload" {
   name                = each.value
   resource_group_name = local.resource_group_name
   tags                = local.common_tags
-  depends_on          = [terraform_data.approval_gate]
+  depends_on          = [terraform_data.foundation_contract]
 }
 resource "azurerm_private_dns_zone_virtual_network_link" "workload" {
   for_each              = local.workload_private_dns_zones

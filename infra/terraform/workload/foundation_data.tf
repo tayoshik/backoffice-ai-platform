@@ -61,3 +61,54 @@ resource "terraform_data" "approval_gate" {
     }
   }
 }
+
+# T109: deployed Foundation subnet checks. AzureRM 4.81.0 data.azurerm_subnet
+# exposes address_prefixes, NSG ID, and route_table_id but NOT delegation.
+# An independently authorized ARM read-only inspection must verify actual
+# subnet delegation, egress route next hop and firewall configuration.
+resource "terraform_data" "foundation_contract" {
+  input = {
+    integration_subnet_id = data.azurerm_subnet.integration.id
+    container_subnet_id   = data.azurerm_subnet.container_apps.id
+    change_reference      = var.approval_reference
+  }
+  lifecycle {
+    precondition {
+      condition = (
+        length(distinct([
+          data.azurerm_subnet.integration.id,
+          data.azurerm_subnet.private_endpoints.id,
+          data.azurerm_subnet.container_apps.id,
+          data.azurerm_subnet.gateway.id
+        ])) == 4
+      )
+      error_message = "FOUNDATION_SUBNET_REUSE_FORBIDDEN: App, Private Endpoint, Container Apps and Gateway subnet IDs must all differ."
+    }
+    precondition {
+      condition = (
+        try(length(trimspace(data.azurerm_subnet.integration.route_table_id)) > 0, false) &&
+        try(length(trimspace(data.azurerm_subnet.container_apps.route_table_id)) > 0, false) &&
+        data.azurerm_subnet.integration.route_table_id == data.azurerm_subnet.container_apps.route_table_id
+      )
+      error_message = "FOUNDATION_EGRESS_UDR_MISSING: App integration and Container Apps subnets require the same reviewed route table."
+    }
+    precondition {
+      condition = (
+        try(length(trimspace(data.azurerm_subnet.integration.network_security_group_id)) > 0, false) &&
+        try(length(trimspace(data.azurerm_subnet.container_apps.network_security_group_id)) > 0, false)
+      )
+      error_message = "FOUNDATION_REVIEWED_NSG_MISSING: both workload subnets require reviewed NSG associations."
+    }
+    precondition {
+      condition = (
+        length(data.azurerm_subnet.container_apps.address_prefixes) > 0 &&
+        alltrue([
+          for prefix in data.azurerm_subnet.container_apps.address_prefixes :
+          can(tonumber(split("/", prefix)[1])) && tonumber(split("/", prefix)[1]) <= 27
+        ])
+      )
+      error_message = "FOUNDATION_CONTAINER_APPS_IPAM_INVALID: workload-profile Container Apps subnet requires a verified IPv4 /27-or-larger prefix."
+    }
+  }
+  depends_on = [terraform_data.approval_gate]
+}

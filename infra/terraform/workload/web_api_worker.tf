@@ -83,7 +83,7 @@ resource "azurerm_linux_web_app" "web" {
     OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID = azurerm_user_assigned_identity.web.client_id
     APPLICATIONINSIGHTS_CONNECTION_STRING  = azurerm_application_insights.api.connection_string
   }
-  depends_on = [azurerm_role_assignment.web_acr_pull, azurerm_private_endpoint.acr]
+  depends_on = [azurerm_role_assignment.web_acr_pull, azurerm_private_endpoint.acr, terraform_data.foundation_contract]
 }
 
 resource "azurerm_linux_web_app" "api" {
@@ -149,7 +149,7 @@ resource "azurerm_linux_web_app" "api" {
     PROCESSED_CONTAINER                   = azurerm_storage_container.processed.name
     APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.api.connection_string
   }
-  depends_on = [azurerm_role_assignment.api_acr_pull, azurerm_private_endpoint.acr]
+  depends_on = [azurerm_role_assignment.api_acr_pull, azurerm_private_endpoint.acr, terraform_data.foundation_contract]
 }
 
 resource "azurerm_container_app_environment" "worker" {
@@ -160,7 +160,7 @@ resource "azurerm_container_app_environment" "worker" {
   infrastructure_subnet_id       = data.azurerm_subnet.container_apps.id
   internal_load_balancer_enabled = true
   tags                           = local.common_tags
-  depends_on                     = [terraform_data.approval_gate]
+  depends_on                     = [terraform_data.approval_gate, terraform_data.foundation_contract]
 }
 
 # Continuous queue receiver: the application code polls Service Bus via MI.
@@ -275,6 +275,7 @@ resource "azurerm_container_app" "worker" {
     azurerm_security_center_storage_defender.documents,
     azurerm_eventgrid_event_subscription.scan_result_delivery,
     azurerm_monitor_metric_alert.document_jobs_dlq,
-    azurerm_monitor_metric_alert.scan_results_dlq
+    azurerm_monitor_metric_alert.scan_results_dlq,
+    terraform_data.foundation_contract
   ]
 }

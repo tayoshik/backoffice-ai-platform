@@ -214,3 +214,30 @@ https://learn.microsoft.com/en-us/azure/defender-for-cloud/introduction-malware-
   T108 regression explicitly preserves the correct topic identity.
 - Real Azure alert/scan delivery, WORM persistence/destroy, data-plane
   RBAC, threat/recovery scenarios, and all REST/Playwright tests remain OPEN.
+
+## T109 deployed Foundation prerequisites: candidate HCL gate, NOT Azure proof
+
+- The Foundation->Workload Terraform gate checks **deployed** subnet ARM
+  data sources: both App Service and Container Apps subnets must have a
+  reviewed NSG ID, a nonempty route-table ID and the SAME route table.
+  This requires the Foundation's secure data, monitoring, egress route,
+  Firewall and NSG opt-ins to be deployed under separate change approval.
+- The App integration, Private Endpoint, Container Apps and Gateway subnet
+  IDs must be distinct. The Container Apps subnet must be IPv4 /27 or
+  larger for the intended workload profiles environment, subject to
+  actual IPAM, region, environment mode and quota review.
+- Web, API, Container Apps environment, Worker and private DNS zone creation
+  depend on the verified source-level Foundation contract.
+- T109_SUBNET_DELEGATION_LIVE_ATTESTATION_REQUIRED: AzureRM 4.81.0
+  data.azurerm_subnet DOES NOT expose delegation. An independent authorized
+  ARM inventory must confirm the actual service delegation, the selected
+  Container Apps workload mode and subnet delegation requirements.
+  The Foundation source DOES define the intended delegated subnets.
+- The gate does NOT read UDR route entries or firewall policy rules; a
+  nonempty route table and NSG ID cannot certify forced egress, private
+  DNS resolution, Service Bus event delivery or data access. A separately
+  approved read-only control-plane inventory and actual TCP/DNS tests
+  remain a release blocker.
+- T109_NO_AZURE_PLAN_APPLY: source tests, fmt and Terraform validate were
+  executed without Azure credentials. No real backend, plan, apply, destroy,
+  SSO login, Web/API authorization or Worker execution took place.

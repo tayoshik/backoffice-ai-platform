@@ -1,0 +1,85 @@
+# BackOffice AI — Python standard-library Web/API/Worker baseline (T115)
+
+**Operational scope:** functional **loopback-only local development** application. This is real executable source, not merely Terraform or a test fixture, but it is **NOT production-ready** and has **NOT been deployed to Azure**.
+
+All application and test code uses the Python **standard library only**. No `pip`, no Node, no external SDK, no JavaScript framework, and no cloud credentials are necessary. The Web page uses ordinary browser JavaScript; the server-side implementation is Python.
+
+## Prerequisites
+
+- Python 3.10+ (tested with the container's installed interpreter) and Bash for the convenience launcher.
+- Linux or WSL for `start_local.sh`. All services bind to loopback `127.0.0.1` exclusively.
+- No Azure login, network, or npm/pip packages.
+
+## Start all three services (WSL)
+
+```bash
+cd product
+bash start_local.sh
+```
+
+Open **http://127.0.0.1:8765** in your browser. The script creates a new temporary **local synthetic-data SQLite** database and a new ephemeral HMAC secret. It starts three distinct processes: Web port 8765, API port 8766, and Worker. Press Ctrl-C to stop them. The database directory is reported on exit; delete it manually after verification if desired. **Use synthetic documents only.**
+
+To run tests without starting services:
+
+```bash
+cd product
+python3 -m unittest discover -s tests -v
+python3 -m compileall -q boai run.py
+```
+
+To launch processes manually, use the **same** secret and database path for all three:
+
+```bash
+export BOAI_MODE=dev
+export BOAI_DEV_SECRET="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+DB="$(mktemp -d)/boai.sqlite3"
+python3 run.py init --db "$DB"
+python3 run.py api --db "$DB" --port 8766   # terminal 1
+python3 run.py web --db "$DB" --port 8765 --api-port 8766 # terminal 2
+python3 run.py worker --db "$DB"               # terminal 3
+```
+
+## Implemented local behaviors
+
+- 42 **synthetic** actors across 14 departments and provisional roles (`VIEWER`, `REGISTRAR`, `DEPARTMENT_MANAGER`). No real user identities.
+- A local browser Web BFF with HttpOnly SameSite session cookie, same-origin checks, CSRF token and server-side API bearer forwarding.
+- Loopback API using HMAC-signed **development-only** bearer tokens. Actor role/department is resolved from the database, not supplied in client-request headers.
+- UTF-8 `.txt` / `.md` upload (up to 64 KiB), SHA-256 duplicate recognition within each department, document metadata and SQLite durable storage.
+- Deny-by-default **per-document read ACL**: uploader and manager can access a document; other same-department actors require a manager's explicit grant. Cross-department access and grants are rejected. Managers can revoke access. Search is document-ACL-filtered.
+- Async Worker with SQLite transactional outbox, claim lease, lease-token fencing, source version checks (CAS), retry limit, DLQ status, tombstone handling and duplicate replay suppression **in the local SQLite process model**.
+- Deterministic extractive previews (256 and 5120 characters), clearly marked **NOT AI summaries**. Synthetic test-marker quarantine is **NOT antivirus**.
+- Department-scoped audit trail with actor/action/document/status and no raw document content; document delete logically tombstones the row and clears the active content column.
+- Fail-closed operational status: `GET /healthz` reports `NO_GO` and all absent production services.
+
+## Local API surface
+
+| Method | Path | Authorization | Purpose |
+|---|---|---|---|
+| GET | `/healthz` | Local loopback only | Readiness limitations |
+| GET | `/v1/me` | Dev bearer | Synthetic actor profile |
+| GET | `/v1/documents?q=...` | Dev bearer + document ACL | List/search allowed documents |
+| POST | `/v1/documents` | Registrar/manager | Upload text and atomically queue job |
+| GET | `/v1/documents/{id}` | Dev bearer + document ACL | View status and preview |
+| POST | `/v1/documents/{id}/acl` | Same-department manager | Grant/revoke read ACL using JSON `{ "actor_id": "ACT-01", "grant": true }` |
+| DELETE | `/v1/documents/{id}` | Same-department manager | Logical tombstone |
+| GET | `/v1/audit` | Same-department manager | Sanitized department audit events |
+
+On the Web server, requests under `/api/v1/...` are proxied to the loopback API after validating the local session and CSRF token. No cross-origin browser API access is enabled.
+
+## Critical limitations — NOT a production system
+
+1. **No real Entra authentication.** Anybody able to use this **local** development instance can select a synthetic test actor; HMAC tokens are not Entra access tokens. Dev mode must never be reachable from a public/private enterprise network. `BOAI_MODE=dev` is mandatory, and the listener binds loopback only.
+2. **No Azure integration.** SQLite is a single-host local store. It cannot directly substitute for distributed Blob Storage, Cosmos DB, Service Bus, Search, or the isolated Azure App Service/Container Apps in the existing Terraform HCL. Cloud adapters and separate approved identity configuration remain to be built.
+3. **No actual anti-malware scan.** The Worker recognizes only a synthetic test-marker and labels outputs `DEV_ONLY`; never treat an uploaded document as Defender-verified clean.
+4. **No AI summary or 84-role/department variations.** Extractive previews are deterministic first-character previews, not LLM-generated and not suitable as acceptance evidence.
+5. **REQ-072/073 rules are unapproved.** The actor/ACL policy is **provisional** and must be reconciled with approved business rules before any production use.
+6. **No secure erase guarantee.** SQLite rollback journal/WAL, storage layers, snapshots and backups may preserve bytes after logical tombstoning. Enterprise retention and physical deletion remain unimplemented.
+7. **No enterprise encryption, WORM, remote evidence attestation, external RBAC, Defender Event Grid delivery, Azure Private Link, recovery, physical device UAT, or real authorization tests.** Formal ST remains **0/20** and release remains **NO-GO**.
+
+## Next work
+
+- Approve actual role / document ACL / cross-department sharing policy.
+- Select durable Azure backend contract (Blob + Cosmos + Service Bus + Search) that can be implemented using `urllib.request` and Managed Identity REST where approved; replace local-only storage and Worker transports.
+- Integrate Entra identity through verified, platform-protected authentication and user-delegation, not the dev HMAC token.
+- Replace synthetic scan marker with independently authenticated Defender results and source generation pinning; replace extractive previews with approved Azure OpenAI inference.
+- Execute ST and UAT on an approved nonproduction product build, sign results, then reassess release.

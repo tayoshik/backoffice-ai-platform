@@ -108,3 +108,22 @@ https://learn.microsoft.com/en-us/azure/defender-for-cloud/introduction-malware-
   instrumented traces and correlation still require application code.
 - Real authenticated plan/apply, RBAC/SSO, untrusted publisher tests, event
   delivery evidence, scan-result semantics and browser acceptance remain OPEN.
+
+## T104: API bearer gate and publish-credential review
+
+- Both Web and API explicitly disable FTP and WebDeploy basic publishing
+  credentials. Disabling FTPS transport alone was not sufficient.
+- Web and API set the AzureRM VNet image-pull property directly.
+- API now uses App Service AuthV2 with required Entra authentication,
+  401 for anonymous calls, a tenant-specific issuer endpoint and
+  externally provided exact client-app and audience allowlists.
+- No tenant IDs, application client IDs, token audiences, or bearer
+  credentials are generated or embedded; authenticated plan requires
+  formally approved values.
+- API platform health_check_path was removed because a global 401 gate
+  would make an unauthenticated application-probe assumption unsound.
+  Approved authenticated readiness, probes and UI sign-in remain OPEN.
+- Web interactive SSO, full departmental RBAC, token roles/scopes,
+  API-to-Web delegation, Worker business-level authorization and
+  denial tests remain P0 OPEN. This is an API network-edge AuthV2
+  candidate, not proof of actual authenticated sessions or token checks.

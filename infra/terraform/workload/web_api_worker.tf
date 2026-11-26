@@ -14,6 +14,9 @@ resource "azurerm_linux_web_app" "web" {
   location                      = local.location
   service_plan_id               = azurerm_service_plan.web.id
   https_only                    = true
+  ftp_publish_basic_authentication_enabled = false
+  webdeploy_publish_basic_authentication_enabled = false
+  vnet_image_pull_enabled = true
   public_network_access_enabled = false
   virtual_network_subnet_id     = data.azurerm_subnet.integration.id
   client_affinity_enabled       = false
@@ -51,10 +54,31 @@ resource "azurerm_linux_web_app" "api" {
   location                      = local.location
   service_plan_id               = azurerm_service_plan.web.id
   https_only                    = true
+  ftp_publish_basic_authentication_enabled = false
+  webdeploy_publish_basic_authentication_enabled = false
+  vnet_image_pull_enabled = true
   public_network_access_enabled = false
   virtual_network_subnet_id     = data.azurerm_subnet.integration.id
   client_affinity_enabled       = false
   tags                          = local.common_tags
+
+  # API contract: explicit Entra bearer validation before any application route.
+  # Department/role authorizations remain application-owned and formally OPEN.
+  auth_settings_v2 {
+    auth_enabled = true
+    require_authentication = true
+    require_https = true
+    unauthenticated_action = "Return401"
+    active_directory_v2 {
+      client_id = var.api_app_registration_client_id
+      tenant_auth_endpoint = format("https://login.microsoftonline.com/%s/v2.0/", var.entra_tenant_id)
+      allowed_audiences = var.api_token_audiences
+      jwt_allowed_client_applications = var.allowed_api_client_app_ids
+    }
+    login {
+      token_store_enabled = false
+    }
+  }
 
   identity {
     type         = "UserAssigned"
@@ -63,7 +87,6 @@ resource "azurerm_linux_web_app" "api" {
   site_config {
     always_on                                     = true
     ftps_state                                    = "Disabled"
-    health_check_path                             = "/healthz"
     vnet_route_all_enabled                        = true
     container_registry_use_managed_identity       = true
     container_registry_managed_identity_client_id = azurerm_user_assigned_identity.api.client_id

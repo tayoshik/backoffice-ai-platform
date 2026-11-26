@@ -135,3 +135,38 @@ variable "eventgrid_servicebus_exception_approved" {
   default     = false
   description = "External approval of default-deny public Service Bus surface with trusted Microsoft services bypass."
 }
+
+# Externally controlled Entra App Registration / JWT inputs; no demo defaults.
+# These do not create an app registration, grant user roles, or authorize a plan.
+variable "entra_tenant_id" {
+  type        = string
+  description = "Approved Entra tenant GUID for API bearer-token validation."
+  validation {
+    condition     = can(regex("^[0-9a-fA-F-]{36}$", var.entra_tenant_id))
+    error_message = "Supply the verified Entra tenant GUID."
+  }
+}
+variable "api_app_registration_client_id" {
+  type        = string
+  description = "Verified Entra API application client ID."
+  validation {
+    condition     = can(regex("^[0-9a-fA-F-]{36}$", var.api_app_registration_client_id))
+    error_message = "Supply the verified Entra API client ID."
+  }
+}
+variable "api_token_audiences" {
+  type        = list(string)
+  description = "Exact approved JWT aud values of the registered API."
+  validation {
+    condition     = length(var.api_token_audiences) > 0 && alltrue([for audience in var.api_token_audiences : length(trimspace(audience)) > 0])
+    error_message = "Supply at least one explicitly approved API token audience."
+  }
+}
+variable "allowed_api_client_app_ids" {
+  type        = list(string)
+  description = "Exact approved caller application client GUIDs."
+  validation {
+    condition     = length(var.allowed_api_client_app_ids) > 0 && alltrue([for id in var.allowed_api_client_app_ids : can(regex("^[0-9a-fA-F-]{36}$", id))])
+    error_message = "Supply a nonempty list of approved caller application UUIDs."
+  }
+}

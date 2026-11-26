@@ -37,6 +37,6 @@ jobs:
         run: terraform -chdir=infra/terraform/workload validate -no-color
       - name: Analyze Terraform dependency graph offline
         run: |
-          terraform -chdir=infra/terraform/workload graph -type=plan > "${RUNNER_TEMP}/workload-graph.dot"
+          terraform -chdir=infra/terraform/workload graph -type=validate > "${RUNNER_TEMP}/workload-graph.dot"
           test -s "${RUNNER_TEMP}/workload-graph.dot"
           grep -q 'azurerm_private_endpoint.acr' "${RUNNER_TEMP}/workload-graph.dot"

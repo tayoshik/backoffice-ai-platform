@@ -41,6 +41,18 @@ Run from the repository root:
 
 Source-check PASS does not mean real-environment acceptance.
 
+## 1A. T110 externally signed Foundation asset identity (MANDATORY before Workload plan)
+
+The private release runner must invoke the signed Foundation asset gate
+described in infra/terraform/T110_SIGNED_ASSET_ATTESTATION.md with
+independently pinned approver and read-only ARM observer public keys.
+It must reject missing/expired signatures, wrong change/source/lock hashes,
+unapproved routes/NSG/delegations, public Storage/Key Vault, and mismatched
+subscriptions. No private signer key or raw ARM payload may enter public
+CI or the Git repository. The gate cannot create Azure inventory itself.
+A passing signed manifest is not proof of actual effective network
+packets, of an approved binary tfplan, or of real-SUT acceptance.
+
 ## 2. Planning on an authorized private OIDC runner ONLY
 
 Place separately approved, non-secret environment variable files and backend

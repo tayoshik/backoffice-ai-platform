@@ -81,6 +81,8 @@ jobs:
         run: python3 -m unittest discover -s tests -p "test_t108_operational_defense.py" -v
       - name: T109 foundation-workload preflight contract source checks
         run: python3 -m unittest discover -s tests -p "test_t109_foundation_contract.py" -v
+      - name: Check T110 CLI syntax without any enterprise credentials
+        run: python3 -m py_compile scripts/check_t110_attestation.py assurance/asset_attestation.py
       - name: T110 signed Foundation asset inventory source-first checks
         run: python3 -m unittest discover -s tests -p "test_t110_asset_attestation.py" -v
       - name: Assert tracked HCL formatting

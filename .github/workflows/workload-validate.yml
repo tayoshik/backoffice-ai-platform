@@ -1,0 +1,107 @@
+name: Validate Terraform workload HCL (offline)
+on:
+  push:
+    branches:
+      - feature/terraform-workload-complete-20261126
+    paths:
+      - "infra/terraform/workload/**"
+      - "scripts/check_workload_static.py"
+      - "scripts/check_workload_graph_offline.sh"
+      - "tests/test_workload_security_gates.py"
+      - "tests/test_web_sso_contract.py"
+      - "tests/test_web_api_delegation.py"
+      - "tests/test_t108_operational_defense.py"
+      - "tests/test_t109_foundation_contract.py"
+      - "tests/test_t110_asset_attestation.py"
+      - "tests/test_t111_plan_signoff.py"
+      - "assurance/plan_approval.py"
+      - "scripts/check_t111_plan_approval.py"
+      - "infra/terraform/T111_SIGNED_PLAN_REVIEW.md"
+      - "assurance/asset_attestation.py"
+      - "scripts/check_t110_attestation.py"
+      - "infra/terraform/T110_SIGNED_ASSET_ATTESTATION.md"
+      - "assurance/actor_tdd/api_delegation_scenarios.mjs"
+      - "assurance/actor_tdd/api_delegation_scenarios.test.mjs"
+      - "assurance/actor_tdd/playwright_api_delegation.spec.mjs"
+      - "assurance/actor_tdd/web_sso_scenarios.mjs"
+      - "assurance/actor_tdd/web_sso_scenarios.test.mjs"
+      - "assurance/actor_tdd/playwright_web_sso.spec.mjs"
+      - "tests/test_terraform_provider_locks.py"
+      - "tests/test_terraform_operations.py"
+      - "infra/terraform/OPERATIONS_APPROVED_NONPROD.md"
+      - ".github/workflows/workload-validate.yml"
+  pull_request:
+    paths:
+      - "infra/terraform/workload/**"
+      - "scripts/check_workload_static.py"
+      - "scripts/check_workload_graph_offline.sh"
+      - "tests/test_workload_security_gates.py"
+      - "tests/test_web_sso_contract.py"
+      - "tests/test_web_api_delegation.py"
+      - "tests/test_t108_operational_defense.py"
+      - "tests/test_t109_foundation_contract.py"
+      - "tests/test_t110_asset_attestation.py"
+      - "tests/test_t111_plan_signoff.py"
+      - "assurance/plan_approval.py"
+      - "scripts/check_t111_plan_approval.py"
+      - "infra/terraform/T111_SIGNED_PLAN_REVIEW.md"
+      - "assurance/asset_attestation.py"
+      - "scripts/check_t110_attestation.py"
+      - "infra/terraform/T110_SIGNED_ASSET_ATTESTATION.md"
+      - "assurance/actor_tdd/api_delegation_scenarios.mjs"
+      - "assurance/actor_tdd/api_delegation_scenarios.test.mjs"
+      - "assurance/actor_tdd/playwright_api_delegation.spec.mjs"
+      - "assurance/actor_tdd/web_sso_scenarios.mjs"
+      - "assurance/actor_tdd/web_sso_scenarios.test.mjs"
+      - "assurance/actor_tdd/playwright_web_sso.spec.mjs"
+      - "tests/test_terraform_provider_locks.py"
+      - "tests/test_terraform_operations.py"
+      - "infra/terraform/OPERATIONS_APPROVED_NONPROD.md"
+      - ".github/workflows/workload-validate.yml"
+permissions:
+  contents: read
+jobs:
+  terraform-workload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.12.2"
+      - name: Safety and source contract audit
+        run: python3 scripts/check_workload_static.py
+      - name: Actor-driven Terraform source gate regressions
+        run: python3 -m unittest discover -s tests -p "test_workload_security_gates.py" -v
+      - name: Confirm verified provider supply-chain lockfiles
+        run: python3 -m unittest discover -s tests -p "test_terraform_provider_locks.py" -v
+      - name: Verify no-credential operation runbook and deletion gate
+        run: python3 -m unittest discover -s tests -p "test_terraform_operations.py" -v
+      - name: T106 Web SSO HCL source-first contract checks
+        run: python3 -m unittest discover -s tests -p "test_web_sso_contract.py" -v
+      - name: T106 synthetic actor-device Web operation matrix
+        run: node --test assurance/actor_tdd/web_sso_scenarios.test.mjs
+      - name: T107 API delegated user contract checks
+        run: python3 -m unittest discover -s tests -p "test_web_api_delegation.py" -v
+      - name: T107 actor delegation design matrix
+        run: node --test assurance/actor_tdd/api_delegation_scenarios.test.mjs
+      - name: T108 test-first DLQ and evidence retention gates
+        run: python3 -m unittest discover -s tests -p "test_t108_operational_defense.py" -v
+      - name: T109 foundation-workload preflight contract source checks
+        run: python3 -m unittest discover -s tests -p "test_t109_foundation_contract.py" -v
+      - name: Check T110 CLI syntax without any enterprise credentials
+        run: python3 -m py_compile scripts/check_t110_attestation.py assurance/asset_attestation.py
+      - name: T110 signed Foundation asset inventory source-first checks
+        run: python3 -m unittest discover -s tests -p "test_t110_asset_attestation.py" -v
+      - name: Confirm T111 offline CLI can be parsed
+        run: python3 -m py_compile scripts/check_t111_plan_approval.py assurance/plan_approval.py
+      - name: T111 independent signed plan signoff source-first checks
+        run: python3 -m unittest discover -s tests -p "test_t111_plan_signoff.py" -v
+      - name: Assert tracked HCL formatting
+        run: terraform -chdir=infra/terraform/workload fmt -recursive -check -diff
+      - name: Terraform init without state backend or Azure login
+        run: terraform -chdir=infra/terraform/workload init -backend=false -input=false -lockfile=readonly -no-color
+      - name: Provider-schema validation without Azure login
+        run: terraform -chdir=infra/terraform/workload validate -no-color
+      - name: Analyze Terraform dependency graph without remote backend
+        run: bash scripts/check_workload_graph_offline.sh

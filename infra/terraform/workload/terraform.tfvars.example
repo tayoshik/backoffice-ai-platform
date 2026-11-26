@@ -1,0 +1,23 @@
+# EXAMPLE ONLY. NOT APPROVED. Do not run plan/apply with these placeholders.
+# Must use an external private OIDC runner and a separately approved backend.
+subscription_id                  = "REPLACE_WITH_APPROVED_UUID"
+foundation_resource_group_name   = "REPLACE_WITH_FOUNDATION_RG"
+foundation_vnet_name             = "REPLACE_WITH_FOUNDATION_VNET"
+foundation_log_analytics_name    = "REPLACE_WITH_FOUNDATION_LAW"
+foundation_storage_account_name  = "REPLACE_WITH_PRIVATE_BLOB_ACCOUNT"
+foundation_key_vault_name        = "REPLACE_WITH_PRIVATE_KEY_VAULT"
+prefix                           = "REPLACE"
+web_image                       = "web@sha256:REPLACE_WITH_64_LOWERCASE_HEX"
+api_image                       = "api@sha256:REPLACE_WITH_64_LOWERCASE_HEX"
+worker_image                    = "worker@sha256:REPLACE_WITH_64_LOWERCASE_HEX"
+openai_model_name               = "REPLACE_APPROVED_MODEL"
+openai_model_version            = "REPLACE_APPROVED_VERSION"
+openai_deployment_name          = "REPLACE_APPROVED_DEPLOYMENT"
+approval_reference              = ""
+environment_approved            = false
+actor_tdd_step2_approved        = false
+private_dns_approved            = false
+enable_private_gateway          = false
+enable_storage_defender         = false
+enable_defender_event_delivery  = false
+defender_public_topic_exception_approved = false

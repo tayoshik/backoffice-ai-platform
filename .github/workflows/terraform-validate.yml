@@ -35,7 +35,7 @@ jobs:
       - name: Check Terraform formatting
         run: terraform -chdir=infra/terraform/foundation fmt -check
       - name: Initialize providers without backend or Azure authentication
-        run: terraform -chdir=infra/terraform/foundation init -backend=false -input=false -no-color
+        run: terraform -chdir=infra/terraform/foundation init -backend=false -input=false -lockfile=readonly -no-color
       - name: Validate provider schemas (no Azure authentication)
         run: terraform -chdir=infra/terraform/foundation validate -no-color
       - name: Terraform-specific Python regression

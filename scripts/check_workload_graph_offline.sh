@@ -18,7 +18,7 @@ f.write_text(s.replace(needle, ""), encoding="utf-8")
 PY
 terraform -chdir="$TEMP" init -backend=false -input=false -no-color > "$TEMP/terraform-init.log"
 terraform -chdir="$TEMP" validate -no-color
-terraform -chdir="$TEMP" graph -type=validate > "$TEMP/workload-graph.dot"
+terraform -chdir="$TEMP" graph -type=plan > "$TEMP/workload-graph.dot"
 test -s "$TEMP/workload-graph.dot"
 grep -Fq 'azurerm_private_endpoint.acr' "$TEMP/workload-graph.dot"
 echo "OFFLINE_WORKLOAD_GRAPH=PASS; SOURCE_REMOTE_BACKEND_UNCHANGED=YES"

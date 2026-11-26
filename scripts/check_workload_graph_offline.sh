@@ -7,6 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TEMP="$(mktemp -d)"
 trap 'rm -rf "$TEMP"' EXIT
 cp "$ROOT"/infra/terraform/workload/*.tf "$TEMP"/
+cp "$ROOT"/infra/terraform/workload/.terraform.lock.hcl "$TEMP"/.terraform.lock.hcl
 python3 - "$TEMP/versions.tf" <<'PY'
 from pathlib import Path
 import sys
@@ -16,7 +17,7 @@ needle = 'backend "azurerm" {}'
 assert s.count(needle) == 1, "Backend block not uniquely identified"
 f.write_text(s.replace(needle, ""), encoding="utf-8")
 PY
-terraform -chdir="$TEMP" init -backend=false -input=false -no-color > "$TEMP/terraform-init.log"
+terraform -chdir="$TEMP" init -backend=false -input=false -lockfile=readonly -no-color > "$TEMP/terraform-init.log"
 terraform -chdir="$TEMP" validate -no-color
 terraform -chdir="$TEMP" graph -type=plan > "$TEMP/workload-graph.dot"
 test -s "$TEMP/workload-graph.dot"

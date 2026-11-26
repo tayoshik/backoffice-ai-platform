@@ -35,3 +35,8 @@ jobs:
         run: terraform -chdir=infra/terraform/workload init -backend=false -input=false -no-color
       - name: Provider-schema validation without Azure login
         run: terraform -chdir=infra/terraform/workload validate -no-color
+      - name: Analyze Terraform dependency graph offline
+        run: |
+          terraform -chdir=infra/terraform/workload graph -type=plan > "${RUNNER_TEMP}/workload-graph.dot"
+          test -s "${RUNNER_TEMP}/workload-graph.dot"
+          grep -q 'azurerm_private_endpoint.acr' "${RUNNER_TEMP}/workload-graph.dot"

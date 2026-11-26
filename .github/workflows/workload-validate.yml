@@ -6,12 +6,14 @@ on:
     paths:
       - "infra/terraform/workload/**"
       - "scripts/check_workload_static.py"
+      - "scripts/check_workload_graph_offline.sh"
       - "tests/test_workload_security_gates.py"
       - ".github/workflows/workload-validate.yml"
   pull_request:
     paths:
       - "infra/terraform/workload/**"
       - "scripts/check_workload_static.py"
+      - "scripts/check_workload_graph_offline.sh"
       - "tests/test_workload_security_gates.py"
       - ".github/workflows/workload-validate.yml"
 permissions:
@@ -35,8 +37,5 @@ jobs:
         run: terraform -chdir=infra/terraform/workload init -backend=false -input=false -no-color
       - name: Provider-schema validation without Azure login
         run: terraform -chdir=infra/terraform/workload validate -no-color
-      - name: Analyze Terraform dependency graph offline
-        run: |
-          terraform -chdir=infra/terraform/workload graph -type=validate > "${RUNNER_TEMP}/workload-graph.dot"
-          test -s "${RUNNER_TEMP}/workload-graph.dot"
-          grep -q 'azurerm_private_endpoint.acr' "${RUNNER_TEMP}/workload-graph.dot"
+      - name: Analyze Terraform dependency graph without remote backend
+        run: bash scripts/check_workload_graph_offline.sh

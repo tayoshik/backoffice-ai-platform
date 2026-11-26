@@ -16,15 +16,16 @@ from urllib.request import Request, urlopen
 from . import auth, core, bulk
 
 MAX_BODY = 160000
+MAX_BINARY_BODY = 8 * 1024 * 1024
 DOC_ID = re.compile(r"[0-9a-f]{32}\Z")
 
 
-def _read_body(handler):
+def _read_body(handler, limit=MAX_BODY):
     try:
         size = int(handler.headers.get("Content-Length", "0"))
     except ValueError:
         raise core.AppError(400, "INVALID_CONTENT_LENGTH")
-    if size < 0 or size > MAX_BODY:
+    if size < 0 or size > limit:
         raise core.AppError(413, "BODY_TOO_LARGE")
     if handler.headers.get("Transfer-Encoding"):
         raise core.AppError(400, "TRANSFER_ENCODING_NOT_SUPPORTED")
@@ -105,6 +106,20 @@ def _factory_api(db_path, key):
                         except ValueError:
                             raise core.AppError(400,'INVALID_PAGINATION') from None
                         return _json(self,200,bulk.list_batch_items(db,actor_id,parts[3],offset=offset,limit=limit))
+                    if len(parts) == 5 and self.command == "POST" and parts[4] == "files":
+                        if self.headers.get('Content-Type','').split(';',1)[0].strip().lower() != 'application/octet-stream':
+                            raise core.AppError(415,'OCTET_STREAM_REQUIRED')
+                        params=parse_qs(url.query,keep_blank_values=True)
+                        if set(params) != {'filename','client_key'} or any(len(v)!=1 for v in params.values()):
+                            raise core.AppError(400,'INVALID_FILE_PARAMETERS')
+                        filename=params['filename'][0]
+                        client_key=params['client_key'][0]
+                        raw=_read_body(self,MAX_BINARY_BODY)
+                        if filename.lower().endswith('.zip'):
+                            out=bulk.stage_archive(db,actor_id,parts[3],client_key,filename,raw)
+                        else:
+                            out=bulk.stage_item(db,actor_id,parts[3],client_key,filename,raw)
+                        return _json(self,201,out)
                     if len(parts) == 5 and self.command == "POST" and parts[4] == "items":
                         payload = _request_json(self)
                         if set(payload) != {"client_key", "filename", "content"}:
@@ -168,9 +183,9 @@ HTML = r'''<!doctype html>
 <section id="app" hidden><p id="me"></p><form method="POST" action="/dev/logout"><button>Logout</button></form>
 <h2>Upload text document</h2><p>Allowed: .txt or .md, max 64 KiB. Worker must be running separately.</p>
 <form id="upload"><label>Filename <input id="filename" value="sample.txt" required></label><label>Text <textarea id="content" required></textarea></label><button>Upload</button></form>
-<h2>Bulk upload — many small text files</h2>
-<p>Select many .txt/.md files. Each accepted item is stored in local SQLite and the Worker can continue after this browser closes. Re-select the same files and an open batch to resume after interruption. 64 KiB per file; this is NOT a production uploader.</p>
-<input id="bulkfiles" type="file" accept=".txt,.md" multiple>
+<h2>Bulk upload — text, PDF, Word, Excel and ZIP</h2>
+<p>Select .txt/.md/.pdf/.docx/.doc/.xlsx/.xls/.zip files (8 MiB maximum per request). ZIP is expanded into bounded individual files. PDF and legacy Office are stored with extraction unavailable; DOCX/XLSX get limited text previews. Synthetic antivirus only; this is NOT a production uploader.</p>
+<input id="bulkfiles" type="file" accept=".txt,.md,.pdf,.docx,.doc,.xlsx,.xls,.zip" multiple>
 <button id="bulkstart" type="button">Start / resume upload</button>
 <select id="batchchoice"><option value="">New batch</option></select>
 <button id="bulkrefresh" type="button">Refresh batch progress</button>
@@ -179,7 +194,7 @@ HTML = r'''<!doctype html>
 <script>
 let csrf="";
 async function req(path,opt={}) {const h={...(opt.headers||{})}; if(opt.method && opt.method!=="GET")h["X-CSRF-Token"]=csrf;
-if(opt.body)h["Content-Type"]="application/json";
+if(opt.body && !(opt.body instanceof Blob))h["Content-Type"]="application/json";
 const r=await fetch(path,{credentials:"same-origin",...opt,headers:h});const d=await r.json(); if(!r.ok)throw Error(d.error||r.status);return d;}
 const result=document.getElementById("result");const docs=document.getElementById("docs");
 async function refresh(){try{const r=await req("/api/v1/documents");docs.replaceChildren();for(const x of r.documents){const a=document.createElement("article");
@@ -198,13 +213,15 @@ if(failed.length)bs.textContent+="\nFirst-page warnings: "+JSON.stringify(failed
 }}catch(e){bs.textContent=e.message}}
 document.getElementById("bulkrefresh").onclick=refreshBatches;
 document.getElementById("bulkstart").onclick=async()=>{const fs=document.getElementById("bulkfiles").files;
-if(!fs.length){bs.textContent="Select text files first";return}
+if(!fs.length){bs.textContent="Select files first";return}
 const btn=document.getElementById("bulkstart");btn.disabled=true;
 try{let id=choice.value;if(!id){const b=await req("/api/v1/batches",{method:"POST",body:"{}"});id=b.batch_id;choice.add(new Option(id,id));choice.value=id}
-let accepted=0;for(const f of fs){if(!/\.(txt|md)$/i.test(f.name)||f.size>65536){bs.textContent="Invalid file: "+f.name;break}
-const content=await f.text();const input=new TextEncoder().encode(f.name+"\u0000"+content);
-const h=await crypto.subtle.digest("SHA-256",input);const key=Array.from(new Uint8Array(h)).map(x=>x.toString(16).padStart(2,"0")).join("");
-while(true){try{await req("/api/v1/batches/"+id+"/items",{method:"POST",body:JSON.stringify({client_key:key,filename:f.name,content})});break}
+let accepted=0;for(const f of fs){if(!/\.(txt|md|pdf|docx|doc|xlsx|xls|zip)$/i.test(f.name)||f.size>8388608){bs.textContent="Invalid file or over 8 MiB: "+f.name;break}
+const bytes=await f.arrayBuffer();const nam=new TextEncoder().encode(f.name+"\u0000");
+const concat=new Uint8Array(nam.length+bytes.byteLength);concat.set(nam);concat.set(new Uint8Array(bytes),nam.length);
+const h=await crypto.subtle.digest("SHA-256",concat);const key=Array.from(new Uint8Array(h)).map(x=>x.toString(16).padStart(2,"0")).join("");
+const address="/api/v1/batches/"+id+"/files?filename="+encodeURIComponent(f.name)+"&client_key="+key;
+while(true){try{await req(address,{method:"POST",body:f,headers:{"Content-Type":"application/octet-stream"}});break}
 catch(e){if(e.message!=="BACKPRESSURE_RETRY_LATER")throw e;bs.textContent="Backpressure: waiting for Worker to free capacity...";await new Promise(r=>setTimeout(r,5000))}}
 accepted++;if(accepted%10===0||accepted===fs.length)bs.textContent="Accepted "+accepted+" / "+fs.length+"; batch "+id;}
 if(accepted===fs.length){await req("/api/v1/batches/"+id+"/seal",{method:"POST",body:"{}"});}
@@ -292,12 +309,12 @@ def _factory_web(db_path, key, api_port):
                         value=self.headers.get("X-CSRF-Token","")
                         if not hmac.compare_digest(value,auth.csrf_for(token,key)):
                             raise core.AppError(403,"CSRF_DENIED")
-                    body=_read_body(self) if self.command=="POST" else None
+                    body=_read_body(self, MAX_BINARY_BODY if url.path.endswith("/files") else MAX_BODY) if self.command=="POST" else None
                     path=url.path.removeprefix("/api")
                     if url.query:path+="?"+url.query
                     request=Request(f"http://127.0.0.1:{api_port}"+path,data=body,method=self.command,
                                     headers={"Authorization":"Bearer "+token,
-                                             **({"Content-Type":"application/json"} if body is not None else {})})
+                                             **({"Content-Type": ("application/octet-stream" if url.path.endswith("/files") else "application/json")} if body is not None else {})})
                     try:
                         with urlopen(request,timeout=5) as rsp:
                             result=rsp.read(MAX_BODY);status=rsp.status

@@ -177,7 +177,7 @@ def public_doc(row):
     return {"id": row["id"], "filename": row["filename"], "status": row["status"],
             "version": row["version"], "department": row["department"],
             "preview256": row["preview256"], "preview5120": row["preview5120"],
-            "summary_quality": "EXTRACTIVE_PREVIEW_NOT_AI",
+            "summary_quality": ("TEXT_EXTRACTION_UNAVAILABLE" if row["status"] == "EXTRACTION_UNAVAILABLE_DEV_ONLY" else "EXTRACTIVE_PREVIEW_NOT_AI"),
             "malware_scan": "SYNTHETIC_NOT_DEFENDER"}
 
 
@@ -291,12 +291,14 @@ def settle_job(db, claim, *, now=None):
                 (now, doc["id"], doc["version"]))
             outcome = "DEV_TEST_QUARANTINED"
         else:
-            p256, p5120 = _preview(doc["content"])
-            updated = db.execute("""UPDATE documents SET status='PREVIEW_READY_DEV_ONLY',
+            from . import formats
+            p256, p5120, has_text = formats.extract_preview(doc["filename"],doc["content"])
+            next_state = 'PREVIEW_READY_DEV_ONLY' if has_text else 'EXTRACTION_UNAVAILABLE_DEV_ONLY'
+            updated = db.execute("""UPDATE documents SET status=?,
                 preview256=?,preview5120=?,version=version+1,updated_at=?
                 WHERE id=? AND version=? AND status='PENDING_DEV_SCAN'""",
-                (p256, p5120, now, doc["id"], doc["version"]))
-            outcome = "EXTRACTIVE_PREVIEW_READY" if updated.rowcount == 1 else "CAS_REJECTED"
+                (next_state,p256, p5120, now, doc["id"], doc["version"]))
+            outcome = ("EXTRACTIVE_PREVIEW_READY" if has_text else "EXTRACTION_UNAVAILABLE") if updated.rowcount == 1 else "CAS_REJECTED"
         db.execute("UPDATE jobs SET status='DONE',outcome=?,lease_token=NULL WHERE id=?", (outcome, job["id"]))
         if doc and outcome != "STALE_SOURCE_NO_WRITE":
             audit(db, {"id": "DEV-WORKER", "department": doc["department"]}, "WORKER", doc["id"], outcome)

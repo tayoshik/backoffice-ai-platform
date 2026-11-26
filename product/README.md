@@ -103,3 +103,7 @@ python3 -m unittest discover -s tests -v
 ```
 
 Test of 1000 small synthetic files, restart/reclaim, idempotency, CSRF/ACL, backpressure and denied access is included in `tests/test_bulk.py` and `tests/test_bulk_http.py`.
+
+## T118 multi-format batch extension (local synthetic prototype only)
+
+The batch uploader accepts `.txt`, `.md`, `.pdf`, `.docx`, `.doc`, `.xlsx`, `.xls` and `.zip` on a **new binary upload route**. ZIP contents are checked for unsafe paths and bounded, then staged atomically as individual documents. DOCX and XLSX get limited stdlib XML text previews; PDF and legacy Office are **archived only** and explicitly counted as extraction unavailable. Neither safe-document declarations nor real malware scans, real AI summaries, or real Azure connectivity are proven. Max 8 MiB per individual request, max 2,000 ZIP entries and 64 MiB expanded, pending queue backpressure at 2,000. The original 64 KiB JSON text path remains compatible. See `docs/T118_MULTI_FORMAT_DURABLE_BULK.md` at repository root.

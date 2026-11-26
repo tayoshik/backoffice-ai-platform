@@ -32,8 +32,8 @@ resource "azurerm_linux_web_app" "web" {
     default_provider       = "azureactivedirectory"
 
     active_directory_v2 {
-      client_id = var.web_app_registration_client_id
-      tenant_auth_endpoint = format("https://login.microsoftonline.com/%s/v2.0/", var.entra_tenant_id)
+      client_id                  = var.web_app_registration_client_id
+      tenant_auth_endpoint       = format("https://login.microsoftonline.com/%s/v2.0/", var.entra_tenant_id)
       client_secret_setting_name = "OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID"
     }
     login {
@@ -43,7 +43,7 @@ resource "azurerm_linux_web_app" "web" {
 
   lifecycle {
     precondition {
-      condition = var.web_sso_approved && var.web_app_registration_client_id != var.api_app_registration_client_id
+      condition     = var.web_sso_approved && var.web_app_registration_client_id != var.api_app_registration_client_id
       error_message = "BLOCKED: Web SSO app registration and its external managed-identity federation require independent approval; Web/API client IDs must differ."
     }
   }
@@ -64,12 +64,12 @@ resource "azurerm_linux_web_app" "web" {
     }
   }
   app_settings = {
-    WEBSITES_PORT                         = "8080"
-    WEBSITE_PULL_IMAGE_OVER_VNET          = "true"
-    WEBSITES_ENABLE_APP_SERVICE_STORAGE   = "false"
-    API_PRIVATE_FQDN                      = azurerm_linux_web_app.api.default_hostname
+    WEBSITES_PORT                          = "8080"
+    WEBSITE_PULL_IMAGE_OVER_VNET           = "true"
+    WEBSITES_ENABLE_APP_SERVICE_STORAGE    = "false"
+    API_PRIVATE_FQDN                       = azurerm_linux_web_app.api.default_hostname
     OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID = azurerm_user_assigned_identity.web.client_id
-    APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.api.connection_string
+    APPLICATIONINSIGHTS_CONNECTION_STRING  = azurerm_application_insights.api.connection_string
   }
   depends_on = [azurerm_role_assignment.web_acr_pull, azurerm_private_endpoint.acr]
 }

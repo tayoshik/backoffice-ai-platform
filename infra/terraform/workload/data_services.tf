@@ -10,11 +10,11 @@ resource "azurerm_container_registry" "app" {
 }
 
 resource "azurerm_servicebus_namespace" "jobs" {
-  name                          = format("%s-sb", var.prefix)
-  location                      = local.location
-  resource_group_name           = local.resource_group_name
-  sku                           = "Premium"
-  capacity                      = 1
+  name                = format("%s-sb", var.prefix)
+  location            = local.location
+  resource_group_name = local.resource_group_name
+  sku                 = "Premium"
+  capacity            = 1
   # Private-only default. A reviewed Event Grid scan delivery exception uses
   # selected trusted Microsoft services; default firewall action remains Deny.
   public_network_access_enabled = var.enable_defender_event_delivery
@@ -32,8 +32,8 @@ resource "azurerm_servicebus_namespace" "jobs" {
       error_message = "BLOCKED: Event Grid scan delivery requires independently approved Service Bus trusted-services and Event Grid public-topic exceptions."
     }
   }
-  tags                          = local.common_tags
-  depends_on                    = [terraform_data.approval_gate]
+  tags       = local.common_tags
+  depends_on = [terraform_data.approval_gate]
 }
 
 resource "azurerm_servicebus_queue" "document_jobs" {

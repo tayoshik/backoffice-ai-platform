@@ -15,12 +15,12 @@ resource "azurerm_role_assignment" "worker_acr_pull" {
   principal_id         = azurerm_user_assigned_identity.worker.principal_id
 }
 resource "azurerm_role_assignment" "api_blob_contributor" {
-  scope                = azurerm_storage_container.quarantine.resource_manager_id
+  scope                = azurerm_storage_container.quarantine.id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = azurerm_user_assigned_identity.api.principal_id
 }
 resource "azurerm_role_assignment" "worker_blob_reader" {
-  scope                = azurerm_storage_container.quarantine.resource_manager_id
+  scope                = azurerm_storage_container.quarantine.id
   role_definition_name = "Storage Blob Data Reader"
   principal_id         = azurerm_user_assigned_identity.worker.principal_id
 }
@@ -86,7 +86,7 @@ resource "azurerm_role_assignment" "gateway_keyvault_certificate" {
 }
 
 resource "azurerm_role_assignment" "worker_processed_writer" {
-  scope                = azurerm_storage_container.processed.resource_manager_id
+  scope                = azurerm_storage_container.processed.id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = azurerm_user_assigned_identity.worker.principal_id
 }

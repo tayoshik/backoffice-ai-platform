@@ -5,7 +5,7 @@ import os
 import sys
 import time
 from pathlib import Path
-from boai import core
+from boai import core, bulk
 from boai.http_services import create_server
 
 
@@ -35,10 +35,12 @@ def main(argv=None):
             print("Seeded 42 synthetic local actors. No real credentials or Azure resources.")
             return 0
         while True:
+            ingest=bulk.process_ingest_once(db)
             outcome=core.process_once(db)
+            if ingest!="IDLE": print("bulk ingest:",ingest,flush=True)
             if outcome!="IDLE": print("worker outcome:",outcome,flush=True)
             if args.once: return 0
-            time.sleep(.3 if outcome!="IDLE" else 1.0)
+            time.sleep(.3 if ingest!="IDLE" or outcome!="IDLE" else 1.0)
     finally:db.close()
 
 if __name__=="__main__":sys.exit(main())

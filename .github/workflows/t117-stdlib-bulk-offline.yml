@@ -1,0 +1,42 @@
+name: T117 stdlib durable bulk upload (offline only)
+on:
+  push:
+    branches: [audit/t117-stdlib-bulk-20261127]
+    paths:
+      - "product/**"
+      - "docs/T117_BULK_UPLOAD_LONG_RUNNING.md"
+      - ".github/workflows/t117-stdlib-bulk-offline.yml"
+  pull_request:
+    paths:
+      - "product/**"
+      - "docs/T117_BULK_UPLOAD_LONG_RUNNING.md"
+      - ".github/workflows/t117-stdlib-bulk-offline.yml"
+permissions:
+  contents: read
+jobs:
+  stdlib-bulk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Python syntax check (no external libraries)
+        run: python3 -m compileall -q product/boai product/tests product/run.py
+      - name: Validate local launch script
+        run: bash -n product/start_local.sh
+      - name: Product and bulk regression (strictly local SQLite / loopback)
+        working-directory: product
+        run: python3 -m unittest discover -s tests -v
+      - name: Gate does not imply Azure readiness
+        working-directory: product
+        run: |
+          python3 - <<'PY'
+          from boai.core import readiness
+          x=readiness()
+          assert x['release']=='NO_GO'
+          assert x['azure_persistence']=='NOT_IMPLEMENTED'
+          assert x['real_entra']=='NOT_IMPLEMENTED'
+          print('Expected Azure/product acceptance gate: NO_GO')
+          PY

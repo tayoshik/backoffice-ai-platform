@@ -13,7 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, unquote, urlsplit
 from urllib.request import Request, urlopen
 
-from . import auth, core
+from . import auth, core, bulk
 
 MAX_BODY = 160000
 DOC_ID = re.compile(r"[0-9a-f]{32}\Z")
@@ -35,6 +35,8 @@ def _json(handler, status, body):
     data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     handler.send_response(status)
     handler.send_header("Content-Type", "application/json; charset=utf-8")
+    if status == 429:
+        handler.send_header("Retry-After", "5")
     handler.send_header("Cache-Control", "no-store")
     handler.send_header("X-Content-Type-Options", "nosniff")
     handler.send_header("Content-Security-Policy", "default-src 'none'")
@@ -81,6 +83,40 @@ def _factory_api(db_path, key):
                 actor_id = auth.verify(header[7:], key)
                 db = core.connect(db_path)
                 actor = core.actor_for(db, actor_id)
+                # Bulk upload is durable per accepted item; no whole-batch body in memory.
+                if self.command == "POST" and url.path == "/v1/batches":
+                    payload = _request_json(self)
+                    if payload:
+                        raise core.AppError(400, "INVALID_BATCH_FIELDS")
+                    return _json(self, 201, bulk.create_batch(db,actor_id))
+                if self.command == "GET" and url.path == "/v1/batches":
+                    return _json(self, 200, {"batches":bulk.list_batches(db,actor_id)})
+                if url.path.startswith("/v1/batches/"):
+                    parts = url.path.split("/")
+                    if len(parts) == 4 and self.command == "GET":
+                        return _json(self, 200, bulk.batch_status(db,actor_id,parts[3]))
+                    if len(parts) == 5 and self.command == "GET" and parts[4] == "items":
+                        params=parse_qs(url.query)
+                        if any(k not in ('offset','limit') for k in params) or any(len(v)!=1 for v in params.values()):
+                            raise core.AppError(400,'INVALID_PAGINATION')
+                        try:
+                            offset=int(params.get('offset',['0'])[0])
+                            limit=int(params.get('limit',['100'])[0])
+                        except ValueError:
+                            raise core.AppError(400,'INVALID_PAGINATION') from None
+                        return _json(self,200,bulk.list_batch_items(db,actor_id,parts[3],offset=offset,limit=limit))
+                    if len(parts) == 5 and self.command == "POST" and parts[4] == "items":
+                        payload = _request_json(self)
+                        if set(payload) != {"client_key", "filename", "content"}:
+                            raise core.AppError(400, "INVALID_BATCH_ITEM_FIELDS")
+                        return _json(self, 201, bulk.stage_item(db,actor_id,parts[3],
+                          payload["client_key"],payload["filename"],payload["content"]))
+                    if len(parts) == 5 and self.command == "POST" and parts[4] == "seal":
+                        payload = _request_json(self)
+                        if payload:
+                            raise core.AppError(400, "INVALID_BATCH_SEAL_FIELDS")
+                        return _json(self, 200, bulk.seal_batch(db,actor_id,parts[3]))
+                    raise core.AppError(404,"NOT_FOUND")
                 if self.command == "GET" and url.path == "/v1/me":
                     return _json(self, 200, {"actor_id": actor["id"], "department": actor["department"],
                                               "role": actor["role"], "synthetic": True})
@@ -132,6 +168,13 @@ HTML = r'''<!doctype html>
 <section id="app" hidden><p id="me"></p><form method="POST" action="/dev/logout"><button>Logout</button></form>
 <h2>Upload text document</h2><p>Allowed: .txt or .md, max 64 KiB. Worker must be running separately.</p>
 <form id="upload"><label>Filename <input id="filename" value="sample.txt" required></label><label>Text <textarea id="content" required></textarea></label><button>Upload</button></form>
+<h2>Bulk upload â€” many small text files</h2>
+<p>Select many .txt/.md files. Each accepted item is stored in local SQLite and the Worker can continue after this browser closes. Re-select the same files and an open batch to resume after interruption. 64 KiB per file; this is NOT a production uploader.</p>
+<input id="bulkfiles" type="file" accept=".txt,.md" multiple>
+<button id="bulkstart" type="button">Start / resume upload</button>
+<select id="batchchoice"><option value="">New batch</option></select>
+<button id="bulkrefresh" type="button">Refresh batch progress</button>
+<pre id="bulkstatus"></pre>
 <h2>Documents in your department</h2><button id="refresh">Refresh</button><div id="docs"></div><h2>Response</h2><pre id="result"></pre></section>
 <script>
 let csrf="";
@@ -144,7 +187,31 @@ const strong=document.createElement("strong");strong.textContent=x.filename+" â€
 const p=document.createElement("p");p.textContent=x.preview256||"Not processed";a.append(p);
 const b=document.createElement("button");b.textContent="Delete (manager only)";b.onclick=async()=>{try{result.textContent=JSON.stringify(await req("/api/v1/documents/"+x.id,{method:"DELETE"}));await refresh()}catch(e){result.textContent=e.message}};a.append(b);docs.append(a)}}catch(e){result.textContent=e.message}}
 (async()=>{try{const s=await req("/session");csrf=s.csrf;document.getElementById("me").textContent="Signed in as "+s.actor_id+" (synthetic)";document.getElementById("app").hidden=false;document.getElementById("login").hidden=true;await refresh()}catch(e){document.getElementById("login").hidden=false}})();
+const bs=document.getElementById("bulkstatus"), choice=document.getElementById("batchchoice");
+async function refreshBatches(){try{const x=await req("/api/v1/batches");const current=choice.value;
+choice.replaceChildren(new Option("New batch",""));for(const b of x.batches)choice.add(new Option(b.batch_id+" "+b.state,b.batch_id));
+if([...choice.options].some(o=>o.value===current))choice.value=current;
+bs.textContent=JSON.stringify(x.batches.slice(0,5),null,2);
+if(choice.value){const items=await req("/api/v1/batches/"+choice.value+"/items?limit=100");
+const failed=items.items.filter(it=>it.state==="FAILED"||it.state==="DUPLICATE");
+if(failed.length)bs.textContent+="\nFirst-page warnings: "+JSON.stringify(failed.map(it=>({filename:it.filename,state:it.state,error:it.error_code})),null,2);
+}}catch(e){bs.textContent=e.message}}
+document.getElementById("bulkrefresh").onclick=refreshBatches;
+document.getElementById("bulkstart").onclick=async()=>{const fs=document.getElementById("bulkfiles").files;
+if(!fs.length){bs.textContent="Select text files first";return}
+const btn=document.getElementById("bulkstart");btn.disabled=true;
+try{let id=choice.value;if(!id){const b=await req("/api/v1/batches",{method:"POST",body:"{}"});id=b.batch_id;choice.add(new Option(id,id));choice.value=id}
+let accepted=0;for(const f of fs){if(!/\.(txt|md)$/i.test(f.name)||f.size>65536){bs.textContent="Invalid file: "+f.name;break}
+const content=await f.text();const input=new TextEncoder().encode(f.name+"\u0000"+content);
+const h=await crypto.subtle.digest("SHA-256",input);const key=Array.from(new Uint8Array(h)).map(x=>x.toString(16).padStart(2,"0")).join("");
+while(true){try{await req("/api/v1/batches/"+id+"/items",{method:"POST",body:JSON.stringify({client_key:key,filename:f.name,content})});break}
+catch(e){if(e.message!=="BACKPRESSURE_RETRY_LATER")throw e;bs.textContent="Backpressure: waiting for Worker to free capacity...";await new Promise(r=>setTimeout(r,5000))}}
+accepted++;if(accepted%10===0||accepted===fs.length)bs.textContent="Accepted "+accepted+" / "+fs.length+"; batch "+id;}
+if(accepted===fs.length){await req("/api/v1/batches/"+id+"/seal",{method:"POST",body:"{}"});}
+await refreshBatches();}catch(e){bs.textContent="Interrupted; re-select files and same batch to resume: "+e.message}
+finally{btn.disabled=false}};
 document.getElementById("refresh").onclick=refresh;
+refreshBatches();
 document.getElementById("upload").onsubmit=async(e)=>{e.preventDefault();try{result.textContent=JSON.stringify(await req("/api/v1/documents",{method:"POST",body:JSON.stringify({filename:document.getElementById("filename").value,content:document.getElementById("content").value})}));await refresh()}catch(err){result.textContent=err.message}};
 </script></html>'''
 

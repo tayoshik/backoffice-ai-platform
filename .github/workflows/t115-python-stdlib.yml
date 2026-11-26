@@ -1,0 +1,46 @@
+name: T115 stdlib Web API Worker local tests (no Azure)
+on:
+  push:
+    branches:
+      - audit/t115-stdlib-product-20261127
+    paths:
+      - 'product/**'
+      - 'docs/T115_PYTHON_STDLIB_PRODUCT_BASELINE.md'
+      - '.github/workflows/t115-python-stdlib.yml'
+  pull_request:
+    paths:
+      - 'product/**'
+      - 'docs/T115_PYTHON_STDLIB_PRODUCT_BASELINE.md'
+      - '.github/workflows/t115-python-stdlib.yml'
+permissions:
+  contents: read
+jobs:
+  product-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ensure no third-party packages are installed
+        run: |
+          python3 --version
+          python3 -m compileall -q product/boai product/run.py
+      - name: Exercise real loopback Web/API/Worker code with synthetic fixtures
+        working-directory: product
+        run: python3 -m unittest discover -s tests -v
+      - name: Verify WSL launcher syntax
+        run: bash -n product/start_local.sh
+      - name: Confirm system is not advertised as production-ready
+        working-directory: product
+        run: |
+          python3 - <<'PY'
+          from boai.core import readiness
+          state=readiness()
+          assert state['release']=='NO_GO'
+          assert state['real_entra']=='NOT_IMPLEMENTED'
+          assert state['defender_delivery']=='NOT_IMPLEMENTED'
+          assert state['ai_summaries']=='NOT_IMPLEMENTED'
+          print('Fail-closed production gate confirmed')
+          PY

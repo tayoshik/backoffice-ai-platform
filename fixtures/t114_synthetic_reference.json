@@ -1,0 +1,41 @@
+{
+  "schema": "T114_OFFLINE_EVIDENCE_ENVELOPE_V1",
+  "origin": "SYNTHETIC_REFERENCE",
+  "run_id": "SYN-20261127-001",
+  "case_catalog_sha256": "eb7a0d7c92e34ee5fa149ee0f95f773edefbe608e6fdba78e8cbfe929ac70bbf",
+  "source_commit": null,
+  "source_binding": "NOT_VERIFIED",
+  "policy_approval": "NOT_APPROVED",
+  "actor_mapping_approval": "NOT_APPROVED",
+  "environment_approval": "NOT_APPROVED",
+  "events": [
+    {
+      "case_id": "T107-ACT-01-PC_CHROMIUM-NO_API_BEARER_DENIED",
+      "category": "ACTOR_API",
+      "result": "DENIED",
+      "http_status": 401,
+      "currently_authorized": false,
+      "restricted_content_bytes": 0,
+      "metadata_items": 0,
+      "side_effect_count": 0,
+      "existence_hint": false,
+      "cursor_exposed": false,
+      "duplicate_business_outputs": 0,
+      "trace_sha256": "405c573bd42bb5bebb4e09ee1bf3e929d113f3dee550578715d44c54b81330b7"
+    },
+    {
+      "case_id": "T114-WR-STALE_EPOCH",
+      "category": "WORKER_REFERENCE",
+      "result": "REJECTED",
+      "http_status": null,
+      "currently_authorized": false,
+      "restricted_content_bytes": 0,
+      "metadata_items": 0,
+      "side_effect_count": 0,
+      "existence_hint": false,
+      "cursor_exposed": false,
+      "duplicate_business_outputs": 0,
+      "trace_sha256": "c48c2d2e155a8472c8e693d9dee42d4d34329cbde62cd18a3c209691a185aaa8"
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+name: T114 evidence envelope and authorization fault contracts (offline only)
+on:
+  push:
+    branches:
+      - audit/t114-evidence-gate-20261127
+    paths:
+      - "assurance/t114_**"
+      - "assurance/t113_actor_readiness.mjs"
+      - "assurance/actor_tdd/**"
+      - "scripts/check_t114_evidence.py"
+      - "scripts/export_t114_case_registry.mjs"
+      - "tests/test_t114_**"
+      - "fixtures/t114_synthetic_reference.json"
+      - "docs/T114_EVIDENCE_ADAPTER_CONTRACT.md"
+      - ".github/workflows/t114-evidence-offline.yml"
+  pull_request:
+    paths:
+      - "assurance/t114_**"
+      - "assurance/t113_actor_readiness.mjs"
+      - "assurance/actor_tdd/**"
+      - "scripts/check_t114_evidence.py"
+      - "scripts/export_t114_case_registry.mjs"
+      - "tests/test_t114_**"
+      - "fixtures/t114_synthetic_reference.json"
+      - "docs/T114_EVIDENCE_ADAPTER_CONTRACT.md"
+      - ".github/workflows/t114-evidence-offline.yml"
+permissions:
+  contents: read
+jobs:
+  evidence-contract-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: T113 actor/Worker previous offline regression
+        run: |
+          node --test tests/test_t113_actor_readiness.mjs
+          python3 -m unittest discover -s tests -p 'test_t113_worker_reference.py' -v
+      - name: T114 synthetic audit and fail-closed tests
+        run: |
+          node --test tests/test_t114_registry.mjs
+          python3 -m unittest discover -s tests -p 'test_t114_evidence_gate.py' -v
+      - name: Confirm source catalog and authorized scope have not been invented
+        run: |
+          node scripts/export_t114_case_registry.mjs >/tmp/t114_synthetic_catalog.json
+          python3 scripts/check_t114_evidence.py --evidence fixtures/t114_synthetic_reference.json >/tmp/t114_synthetic_receipt.json
+          python3 - <<'PY'
+          import json
+          receipt=json.load(open('/tmp/t114_synthetic_receipt.json', encoding='utf-8'))
+          assert receipt['evidence_gate']=='SYNTHETIC_ENVELOPE_CONSISTENT'
+          assert receipt['real_sut_execution']=='NOT_EXECUTED'
+          assert receipt['formal_st_approval']=='0/20'
+          assert receipt['accepted_for_release'] is False
+          assert receipt['release_gate']=='NO_GO'
+          PY
+      - name: Missing actual evidence must block even in CI
+        run: |
+          set +e
+          python3 scripts/check_t114_evidence.py --enforce >/tmp/t114_blocked.json
+          rc=$?
+          set -e
+          test "$rc" -eq 2
+          python3 - <<'PY'
+          import json
+          receipt=json.load(open('/tmp/t114_blocked.json', encoding='utf-8'))
+          assert receipt['evidence_gate']=='BLOCKED'
+          assert receipt['release_gate']=='NO_GO'
+          assert receipt['accepted_for_release'] is False
+          PY

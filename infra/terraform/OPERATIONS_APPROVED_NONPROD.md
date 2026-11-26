@@ -89,6 +89,18 @@ Document two-person review and hash of each immutable plan. Abort and replan
 if the reviewed binary changes, has expired, or references a different
 backend, tenant, subscription, Git commit, dependency or image digest.
 
+## 2A. T111 separate two-reviewer signed binary plan check (NOT EXECUTED)
+
+Before either Foundation or Workload apply, validate the exact private
+binary plan with both independent Ed25519 signatures and pinned distinct
+reviewer Entra principal IDs. Verify externally approved OIDC runner,
+tenant/subscription, source, root-specific lock hash, remote backend ID,
+state key, operation and change ID. See T111_SIGNED_PLAN_REVIEW.md.
+An approved apply plan MUST NOT authorize destroy. Reviewers must inspect
+confidential plan contents; do not upload plans or JSON output to GitHub.
+A passing T111 offline hash check never authorizes or performs apply.
+Protect plan bytes between verification and authorized execution.
+
 ## 3. Approval-gated apply and acceptance (NOT EXECUTED)
 
 Apply only reviewed saved binary plans, using the same approved backend and

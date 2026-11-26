@@ -34,7 +34,7 @@ Both documents have schema backoffice-foundation-attestation/v1.
 The approval object must have:
 schema, kind=approved-foundation-inventory, change_id, git_commit,
 tenant_id, subscription_id, foundation_lock_sha256, workload_lock_sha256,
-expires_at, inventory.
+expires_at, approved_observer_principal_id, inventory.
 
 The observation object must have:
 schema, kind=arm-observer-inventory, change_id, git_commit, tenant_id,
@@ -103,3 +103,10 @@ Official references:
 https://raw.githubusercontent.com/hashicorp/terraform-provider-azurerm/v4.81.0/website/docs/d/subnet.html.markdown
 https://learn.microsoft.com/en-us/azure/app-service/network-secure-outbound-traffic-azure-firewall
 https://docs.openssl.org/3.0/man1/openssl-pkeyutl/
+
+## T111 identity binding hardening
+
+The signed approval must contain approved_observer_principal_id. The signed
+observation's observer_principal_id must equal that independently approved
+Entra principal object ID. Older approval payloads without it now fail
+closed. Do not interpret the field as proof of real ARM collector activity.

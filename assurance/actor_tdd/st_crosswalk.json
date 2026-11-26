@@ -1,0 +1,125 @@
+{
+  "provenance": "T99 and T100 source archives; legacy XLSX indexed text, raw bytes unavailable",
+  "sourceStatus": "LEGACY_INDEXED_TEXT_ONLY",
+  "mappingStatus": "SEMANTIC_CANDIDATES_NOT_ALIASES",
+  "canonicalApproval": "OPEN_NOT_APPROVED",
+  "proposals": [
+    {
+      "id": "ST-011-01",
+      "relatedLegacyIds": [
+        "ST-037-016"
+      ],
+      "topic": "Trusted malware-scan event origin",
+      "relation": "RELATED_NOT_EQUIVALENT",
+      "decision": "OPEN_NOT_APPROVED",
+      "approved": false,
+      "assignedOwner": null,
+      "approvedContractSha256": null,
+      "independentSutEvidence": null
+    },
+    {
+      "id": "ST-011-02",
+      "relatedLegacyIds": [
+        "ST-037-014",
+        "ST-037-015"
+      ],
+      "topic": "Blob version, ETag and digest",
+      "relation": "RELATED_NOT_EQUIVALENT",
+      "decision": "OPEN_NOT_APPROVED",
+      "approved": false,
+      "assignedOwner": null,
+      "approvedContractSha256": null,
+      "independentSutEvidence": null
+    },
+    {
+      "id": "ST-011-03",
+      "relatedLegacyIds": [
+        "ST-037-012",
+        "ST-037-013",
+        "ST-037-049",
+        "ST-037-050"
+      ],
+      "topic": "Scan pending, timeout, OCR/LLM safety gate",
+      "relation": "RELATED_NOT_EQUIVALENT",
+      "decision": "OPEN_NOT_APPROVED",
+      "approved": false,
+      "assignedOwner": null,
+      "approvedContractSha256": null,
+      "independentSutEvidence": null
+    },
+    {
+      "id": "ST-037-01",
+      "relatedLegacyIds": [
+        "ST-037-019",
+        "ST-037-025",
+        "ST-037-027"
+      ],
+      "topic": "Outbox delivery idempotency",
+      "relation": "RELATED_NOT_EQUIVALENT",
+      "decision": "OPEN_NOT_APPROVED",
+      "approved": false,
+      "assignedOwner": null,
+      "approvedContractSha256": null,
+      "independentSutEvidence": null
+    },
+    {
+      "id": "ST-038-01",
+      "relatedLegacyIds": [
+        "ST-037-028",
+        "ST-037-038"
+      ],
+      "topic": "Expired worker fencing and CAS",
+      "relation": "RELATED_NOT_EQUIVALENT",
+      "decision": "OPEN_NOT_APPROVED",
+      "approved": false,
+      "assignedOwner": null,
+      "approvedContractSha256": null,
+      "independentSutEvidence": null
+    },
+    {
+      "id": "ST-038-02",
+      "relatedLegacyIds": [
+        "ST-037-007",
+        "ST-037-045",
+        "ST-037-055"
+      ],
+      "topic": "Deletion and retry tombstone",
+      "relation": "RELATED_NOT_EQUIVALENT",
+      "decision": "OPEN_NOT_APPROVED",
+      "approved": false,
+      "assignedOwner": null,
+      "approvedContractSha256": null,
+      "independentSutEvidence": null
+    },
+    {
+      "id": "ST-087-02",
+      "relatedLegacyIds": [
+        "ST-037-059",
+        "ST-037-062"
+      ],
+      "topic": "ACL epoch and search cursor",
+      "relation": "RELATED_NOT_EQUIVALENT",
+      "decision": "OPEN_NOT_APPROVED",
+      "approved": false,
+      "assignedOwner": null,
+      "approvedContractSha256": null,
+      "independentSutEvidence": null
+    },
+    {
+      "id": "ST-087-05",
+      "relatedLegacyIds": [
+        "ST-037-007",
+        "ST-037-045",
+        "ST-037-055",
+        "ST-037-085"
+      ],
+      "topic": "No resurrection on event replay",
+      "relation": "RELATED_NOT_EQUIVALENT",
+      "decision": "OPEN_NOT_APPROVED",
+      "approved": false,
+      "assignedOwner": null,
+      "approvedContractSha256": null,
+      "independentSutEvidence": null
+    }
+  ]
+}

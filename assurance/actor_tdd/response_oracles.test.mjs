@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {assertDeniedHasNoProtectedData as check} from './response_oracles.mjs';
+test('safe denial',()=>assert.doesNotThrow(()=>check({error:'access_denied'})));
+test('safe request ID',()=>assert.doesNotThrow(()=>check({error:'unauthenticated',requestId:'SYN'})));
+test('content rejected',()=>assert.throws(()=>check({error:'denied',content:'secret'})));
+test('nested content rejected',()=>assert.throws(()=>check({data:{content:'secret'}})));
+test('summary rejected',()=>assert.throws(()=>check({summary:'secret'})));
+test('signed URL rejected',()=>assert.throws(()=>check({signedUrl:'https://example.invalid/fake'})));
+test('version metadata rejected',()=>assert.throws(()=>check({sourceVersion:'v1'})));
+test('synthetic marker rejected',()=>assert.throws(()=>check({meta:{x:'SYNTHETIC-LEAK'}})));

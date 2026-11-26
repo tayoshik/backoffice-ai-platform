@@ -1,0 +1,26 @@
+name: Actor-driven TDD offline review
+on:
+  pull_request:
+    paths:
+      - 'assurance/actor_tdd/**'
+      - '.github/workflows/actor-tdd-review.yml'
+  push:
+    branches:
+      - 'feature/actor-driven-tdd-t100'
+    paths:
+      - 'assurance/actor_tdd/**'
+      - '.github/workflows/actor-tdd-review.yml'
+permissions:
+  contents: read
+jobs:
+  offline-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: English-only repository policy
+        run: python3 scripts/check_english_repository.py
+      - name: Offline actor TDD tests
+        run: bash assurance/actor_tdd/run_offline.sh

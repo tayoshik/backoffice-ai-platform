@@ -211,3 +211,49 @@ variable "web_to_api_delegation_approved" {
   default     = false
   description = "Human authorization for Web token store and end-user delegation; not self-certifying."
 }
+
+# Operations routing is an independently reviewed, existing enterprise
+# Azure Monitor Action Group. Do not create an unapproved email or webhook.
+variable "enable_queue_alerts" {
+  type        = bool
+  default     = false
+  description = "Enable both queue-specific DLQ alerts after approval."
+}
+variable "ops_alert_routing_approved" {
+  type        = bool
+  default     = false
+  description = "External review of alert owner, delivery channels and escalation."
+}
+variable "ops_action_group_id" {
+  type        = string
+  default     = ""
+  description = "Resource Manager ID of the pre-approved Azure Monitor Action Group."
+  validation {
+    condition     = var.ops_action_group_id == "" || can(regex("^/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[^/]+/providers/Microsoft.Insights/actionGroups/[^/]+$", var.ops_action_group_id))
+    error_message = "An approved, existing Azure Monitor Action Group ARM resource ID is required."
+  }
+}
+variable "enable_audit_worm" {
+  type        = bool
+  default     = false
+  description = "Opt-in container-scope audit evidence immutability policy."
+}
+variable "audit_worm_owner_approved" {
+  type        = bool
+  default     = false
+  description = "Verified external evidence owner and retention approval."
+}
+variable "audit_worm_lock_approved" {
+  type        = bool
+  default     = false
+  description = "Separate irreversible WORM policy lock authorization."
+}
+variable "audit_retention_days" {
+  type        = number
+  default     = 30
+  description = "Audit container retention; final values follow policy/legal review."
+  validation {
+    condition     = var.audit_retention_days >= 7 && var.audit_retention_days <= 3650 && floor(var.audit_retention_days) == var.audit_retention_days
+    error_message = "Audit retention must be a whole number of days between 7 and 3650."
+  }
+}

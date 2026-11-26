@@ -259,6 +259,9 @@ resource "azurerm_container_app" "worker" {
       condition = (
         var.enable_storage_defender &&
         var.enable_defender_event_delivery &&
+        var.enable_queue_alerts &&
+        var.ops_alert_routing_approved &&
+        length(trimspace(var.ops_action_group_id)) > 40 &&
         var.defender_public_topic_exception_approved &&
         var.eventgrid_servicebus_exception_approved &&
         can(regex("^[0-9a-fA-F-]{36}$", var.defender_publisher_principal_object_id))
@@ -270,6 +273,8 @@ resource "azurerm_container_app" "worker" {
     azurerm_role_assignment.worker_acr_pull,
     azurerm_private_endpoint.acr,
     azurerm_security_center_storage_defender.documents,
-    azurerm_eventgrid_event_subscription.scan_result_delivery
+    azurerm_eventgrid_event_subscription.scan_result_delivery,
+    azurerm_monitor_metric_alert.document_jobs_dlq,
+    azurerm_monitor_metric_alert.scan_results_dlq
   ]
 }

@@ -186,3 +186,31 @@ https://learn.microsoft.com/en-us/azure/defender-for-cloud/introduction-malware-
 - Step1 contains 42 provisional actors x three emulated browser profiles x
   four operation families (504 design-only scenarios), with real SUT
   browser executions 0. T107 tests are offline source assertions only.
+
+## T108 DLQ operations and evidence retention: REVIEW ONLY
+
+- Both document-jobs and scan-results Service Bus queues have optional
+  DLQ metric alerts using the official DeadletteredMessages metric with
+  EntityName dimensions and 15-minute observation windows.
+- The destination is an externally approved existing Action Group ARM ID.
+  No arbitrary email address, webhook URL, callback secret or account
+  credentials are embedded in Terraform. Enable both alerts only after
+  approval of incident ownership, routing, budgets and notification tests.
+- A Workload Worker rollout requires both the Defender event path and
+  approved DLQ-alert routing. A metric alert definition does NOT prove an
+  email/SMS/on-call notification was actually delivered.
+- The audit-evidence Blob container has an OPT-IN container immutability
+  policy with explicitly reviewed retention. Neither enable_audit_worm
+  nor audit_worm_lock_approved is true by default.
+- A locked container WORM policy is IRREVERSIBLE and may prevent deleting
+  the container and entire Foundation storage account. It is not enabled
+  by source-only CI and may not be enabled without a separate retention
+  authority decision, permanent-storage design and legal-hold planning.
+- A configured Azure Monitor diagnostic setting does not prove private
+  telemetry ingestion. AMPLS Private Link Scope, secure AMPLS DNS and
+  private-only ingestion/query remain OPEN and require hub DNS owner input.
+- Microsoft confirms Event Grid custom TOPIC managed identity (parent)
+  is granted Service Bus Data Sender for delivery_identity SystemAssigned.
+  T108 regression explicitly preserves the correct topic identity.
+- Real Azure alert/scan delivery, WORM persistence/destroy, data-plane
+  RBAC, threat/recovery scenarios, and all REST/Playwright tests remain OPEN.

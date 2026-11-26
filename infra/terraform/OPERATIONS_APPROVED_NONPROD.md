@@ -128,3 +128,24 @@ remaining assets, network endpoints, billing and audit retention.
 - Audited OIDC backend provisioning, signed plan/apply, retention and recovery
 
 No plan, apply, destroy, real product Green or UAT has been performed.
+
+## 6. T108 immutable evidence and dead-lettered message protection
+
+IMMUTABLE_WORM_LOCK_CANNOT_BE_REVERSED: a locked container immutability
+policy can block Blob deletion, container deletion and Foundation storage
+account deletion. A normal Terraform destroy cannot override legal retention.
+Require a separate recorded retention-authority decision and a documented
+manual evidence-retention exception for authorized, legally permissible
+decommissioning. Do not disable purge protection, force-remove Terraform
+state or alter retention to pass a test.
+
+The queue alerts require an independently owned Azure Monitor Action Group.
+Before a real rollout, trigger controlled synthetic messages into each
+DLQ and verify the intended on-call destination, incident acknowledgement,
+time window, escalation and data-minimization policy. Never send raw
+file contents, JWTs, SAS URLs or document identifiers in notifications.
+
+Review the external owner of any Azure Monitor Private Link Scope and shared
+DNS resolution before restricting telemetry ingestion/query. A scoped alert
+passing Terraform validate is not proof that telemetry, alert delivery or
+independent event receipts work through private networking.

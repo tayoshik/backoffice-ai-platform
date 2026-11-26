@@ -17,7 +17,7 @@ class TestLockfiles(unittest.TestCase):
                 text=lock.read_text(encoding="utf-8")
                 self.assertIn('provider "registry.terraform.io/hashicorp/azurerm"',text)
                 self.assertIn('version     = "4.81.0"',text)
-                self.assertIn('constraints = "= 4.81.0"',text)
+                self.assertRegex(text, r'constraints\s*=\s*"(?:= )?4\.81\.0"')
                 self.assertGreaterEqual(len(re.findall(r'"zh:[0-9a-f]{64}"',text)),4)
                 self.assertGreaterEqual(len(re.findall(r'"h1:[A-Za-z0-9+/=]+"',text)),1)
     def test_lockfiles_identical_across_two_roots(self):

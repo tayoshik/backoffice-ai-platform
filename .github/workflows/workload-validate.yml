@@ -9,6 +9,8 @@ on:
       - "scripts/check_workload_graph_offline.sh"
       - "tests/test_workload_security_gates.py"
       - "tests/test_terraform_provider_locks.py"
+      - "tests/test_terraform_operations.py"
+      - "infra/terraform/OPERATIONS_APPROVED_NONPROD.md"
       - ".github/workflows/workload-validate.yml"
   pull_request:
     paths:
@@ -17,6 +19,8 @@ on:
       - "scripts/check_workload_graph_offline.sh"
       - "tests/test_workload_security_gates.py"
       - "tests/test_terraform_provider_locks.py"
+      - "tests/test_terraform_operations.py"
+      - "infra/terraform/OPERATIONS_APPROVED_NONPROD.md"
       - ".github/workflows/workload-validate.yml"
 permissions:
   contents: read
@@ -35,6 +39,8 @@ jobs:
         run: python3 -m unittest discover -s tests -p "test_workload_security_gates.py" -v
       - name: Confirm verified provider supply-chain lockfiles
         run: python3 -m unittest discover -s tests -p "test_terraform_provider_locks.py" -v
+      - name: Verify no-credential operation runbook and deletion gate
+        run: python3 -m unittest discover -s tests -p "test_terraform_operations.py" -v
       - name: Assert tracked HCL formatting
         run: terraform -chdir=infra/terraform/workload fmt -recursive -check -diff
       - name: Terraform init without state backend or Azure login

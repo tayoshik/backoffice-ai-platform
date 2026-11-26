@@ -97,7 +97,7 @@ class TestActorAPIEntraAndPublishing(unittest.TestCase):
 
     def test_05_api_probes_do_not_assume_anonymous_healthz_under_401(self):
         _, api = self.sections()
-        self.assertNotRegex(api, r'health_check_path\\s*=\\s*"/healthz"')
+        self.assertNotRegex(api, r'health_check_path\s*=\s*"/healthz"')
 
 if __name__ == "__main__":
     unittest.main()

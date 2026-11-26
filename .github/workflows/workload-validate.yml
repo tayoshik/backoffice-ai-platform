@@ -6,11 +6,13 @@ on:
     paths:
       - "infra/terraform/workload/**"
       - "scripts/check_workload_static.py"
+      - "tests/test_workload_security_gates.py"
       - ".github/workflows/workload-validate.yml"
   pull_request:
     paths:
       - "infra/terraform/workload/**"
       - "scripts/check_workload_static.py"
+      - "tests/test_workload_security_gates.py"
       - ".github/workflows/workload-validate.yml"
 permissions:
   contents: read
@@ -25,6 +27,8 @@ jobs:
           terraform_version: "1.12.2"
       - name: Safety and source contract audit
         run: python3 scripts/check_workload_static.py
+      - name: Actor-driven Terraform source gate regressions
+        run: python3 -m unittest discover -s tests -p "test_workload_security_gates.py" -v
       - name: Assert tracked HCL formatting
         run: terraform -chdir=infra/terraform/workload fmt -recursive -check -diff
       - name: Terraform init without state backend or Azure login

@@ -23,5 +23,5 @@ test('reject false approval',()=>{
 });
 test('reject zero-padding alias',()=>{
   const a=structuredClone(x);a.proposals[3].relatedLegacyIds=['ST-037-01'];
-  assert.throws(()=>validate(a),/Legacy ID format/);
+  assert.throws(()=>validate(a),/ID alias/);
 });

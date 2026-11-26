@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static completeness and safety requirements; NOT an Azure schema test."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1] / "infra" / "terraform" / "workload"
 assert ROOT.is_dir(), "Missing workload root"
@@ -37,7 +38,10 @@ required = [
 ]
 missing = [s for s in required if s not in contents]
 assert not missing, f"Missing expected design controls: {missing}"
-assert 'client_secret' not in contents.lower(), "Do not store service principal secrets in HCL."
+# A managed-identity FIC uses a non-secret client_secret_setting_name identifier.
+# Reject actual secret literals, not safe App Service setting-name references.
+assert not re.search(r'(?m)^\s*(?:client_secret|client_certificate_password|password|access_key)\s*=', contents, re.IGNORECASE), "Do not store credential values in HCL."
+assert 'OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID' in contents or 'auth_settings_v2' not in contents, "SSO contract missing"
 assert '"0.0.0.0/0"' not in contents, "No blanket public allowlist in workload layer."
 print("OFFLINE_WORKLOAD_DESIGN_GATE=PASS; HCL_FILES=", len(files))
 print("TERRAFORM_SCHEMA_AND_REAL_AZURE_TESTS=NOT_CERTIFIED")

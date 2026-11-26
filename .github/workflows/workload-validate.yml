@@ -25,16 +25,8 @@ jobs:
           terraform_version: "1.12.2"
       - name: Safety and source contract audit
         run: python3 scripts/check_workload_static.py
-      - name: Format workload in ephemeral checkout
-        run: terraform -chdir=infra/terraform/workload fmt -recursive
-      - name: Export formatted HCL as JSON for reviewed source update
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import json
-          for path in sorted(Path("infra/terraform/workload").glob("*.tf")):
-              print("TF_FORMATTED_FILE " + json.dumps({"path": str(path), "content": path.read_text(encoding="utf-8")}, ensure_ascii=True))
-          PY
+      - name: Assert tracked HCL formatting
+        run: terraform -chdir=infra/terraform/workload fmt -recursive -check -diff
       - name: Terraform init without state backend or Azure login
         run: terraform -chdir=infra/terraform/workload init -backend=false -input=false -no-color
       - name: Provider-schema validation without Azure login

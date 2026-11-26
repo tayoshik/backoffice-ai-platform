@@ -83,6 +83,8 @@ resource "azurerm_linux_web_app" "api" {
     SERVICEBUS_QUEUE             = azurerm_servicebus_queue.document_jobs.name
     SEARCH_ENDPOINT              = format("https://%s.search.windows.net", azurerm_search_service.documents.name)
     BLOB_ENDPOINT                = data.azurerm_storage_account.documents.primary_blob_endpoint
+    QUARANTINE_CONTAINER         = azurerm_storage_container.quarantine.name
+    PROCESSED_CONTAINER          = azurerm_storage_container.processed.name
   }
   depends_on = [azurerm_role_assignment.api_acr_pull]
 }
@@ -135,6 +137,14 @@ resource "azurerm_container_app" "worker" {
       env {
         name  = "SERVICEBUS_QUEUE"
         value = azurerm_servicebus_queue.document_jobs.name
+      }
+      env {
+        name  = "QUARANTINE_CONTAINER"
+        value = azurerm_storage_container.quarantine.name
+      }
+      env {
+        name  = "PROCESSED_CONTAINER"
+        value = azurerm_storage_container.processed.name
       }
       env {
         name  = "SERVICEBUS_SCAN_QUEUE"

@@ -54,3 +54,18 @@ resource "azurerm_eventgrid_event_subscription" "scan_result_delivery" {
   }
   depends_on = [azurerm_role_assignment.topic_scan_sender]
 }
+
+# This is NOT the Event Grid Topic's managed identity. It is the
+# independently verified Defender for Storage service principal.
+resource "azurerm_role_assignment" "defender_eventgrid_sender" {
+  count                = var.enable_defender_event_delivery ? 1 : 0
+  scope                = azurerm_eventgrid_topic.scan_results[0].id
+  role_definition_name = "EventGrid Data Sender"
+  principal_id         = var.defender_publisher_principal_object_id
+  lifecycle {
+    precondition {
+      condition     = can(regex("^[0-9a-fA-F-]{36}$", var.defender_publisher_principal_object_id))
+      error_message = "BLOCKED: verified Defender for Storage publisher object ID required before enabling result events."
+    }
+  }
+}

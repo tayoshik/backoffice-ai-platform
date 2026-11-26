@@ -24,3 +24,8 @@ output "defender_scan_event_grid_topic_id" {
   description = "Null unless explicitly approved event delivery is enabled."
   value       = try(azurerm_eventgrid_topic.scan_results[0].id, null)
 }
+
+output "acr_private_endpoint_id" {
+  description = "Private ACR image pull endpoint, separate from app and data endpoints."
+  value       = azurerm_private_endpoint.acr.id
+}

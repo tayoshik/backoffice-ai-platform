@@ -15,9 +15,23 @@ resource "azurerm_servicebus_namespace" "jobs" {
   resource_group_name           = local.resource_group_name
   sku                           = "Premium"
   capacity                      = 1
-  public_network_access_enabled = false
+  # Private-only default. A reviewed Event Grid scan delivery exception uses
+  # selected trusted Microsoft services; default firewall action remains Deny.
+  public_network_access_enabled = var.enable_defender_event_delivery
   local_auth_enabled            = false
   minimum_tls_version           = "1.2"
+  network_rule_set {
+    default_action                = "Deny"
+    public_network_access_enabled = var.enable_defender_event_delivery
+    trusted_services_allowed      = var.enable_defender_event_delivery
+  }
+
+  lifecycle {
+    precondition {
+      condition     = !var.enable_defender_event_delivery || (var.eventgrid_servicebus_exception_approved && var.defender_public_topic_exception_approved)
+      error_message = "BLOCKED: Event Grid scan delivery requires independently approved Service Bus trusted-services and Event Grid public-topic exceptions."
+    }
+  }
   tags                          = local.common_tags
   depends_on                    = [terraform_data.approval_gate]
 }
@@ -107,5 +121,8 @@ resource "azurerm_security_center_storage_defender" "documents" {
   malware_scanning_on_upload_cap_gb_per_month = var.defender_scan_cap_gb
   sensitive_data_discovery_enabled            = false
   scan_results_event_grid_topic_id            = var.enable_defender_event_delivery ? azurerm_eventgrid_topic.scan_results[0].id : null
-  depends_on                                  = [terraform_data.approval_gate]
+  depends_on = [
+    terraform_data.approval_gate,
+    azurerm_role_assignment.defender_eventgrid_sender
+  ]
 }

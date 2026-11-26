@@ -85,3 +85,26 @@ No GitHub Action here authenticates to Azure or applies resources.
 
 Reference:
 https://learn.microsoft.com/en-us/azure/defender-for-cloud/introduction-malware-scanning
+
+## T103 code review repair: test-first changes, not an Azure release
+
+- Offline contract tests were committed BEFORE the repair and produced 5/5
+  expected Red results in CI (no Azure interaction).
+- Defender publisher requires a tenant-verified service principal object ID
+  and dedicated EventGrid Data Sender assignment, with no anonymous publishing.
+- Service Bus remains private-only by default; approved scan event delivery
+  selects a default-Deny public network surface with trusted Microsoft services
+  bypass and system-assigned Event Grid topic MI. This is an explicit
+  security exception requiring an external policy decision and live testing.
+- The Worker is fail-closed at Terraform rollout unless Defender, event
+  delivery, publisher and exception flags are provided. The Worker application
+  MUST also independently verify each current blob scan result, version and
+  digest. Infrastructure variables alone are not a malware oracle.
+- ACR Private Endpoint is now isolated from Web/API endpoints to avoid
+  graph dependency cycles; Web/API/Worker wait for this resource before image
+  deployment. This does NOT prove DNS reachability, Private Link
+  availability or image digest existence.
+- Application Insights connection string is injected into Web/API/Worker;
+  instrumented traces and correlation still require application code.
+- Real authenticated plan/apply, RBAC/SSO, untrusted publisher tests, event
+  delivery evidence, scan-result semantics and browser acceptance remain OPEN.

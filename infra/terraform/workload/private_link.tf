@@ -38,11 +38,6 @@ locals {
       group = "sites"
       zone  = "web"
     }
-    acr = {
-      id    = azurerm_container_registry.app.id
-      group = "registry"
-      zone  = "acr"
-    }
     cosmos = {
       id    = azurerm_cosmosdb_account.documents.id
       group = "Sql"
@@ -70,6 +65,29 @@ locals {
     }
   }
 }
+
+# Dedicated ACR endpoint prevents a graph cycle: generic endpoints depend
+# on Web/API, whereas Web/API must wait for the registry endpoint.
+resource "azurerm_private_endpoint" "acr" {
+  name                = format("%s-acr-pe", var.prefix)
+  location            = local.location
+  resource_group_name = local.resource_group_name
+  subnet_id           = data.azurerm_subnet.private_endpoints.id
+  tags                = local.common_tags
+
+  private_service_connection {
+    name                           = format("%s-acr-psc", var.prefix)
+    private_connection_resource_id = azurerm_container_registry.app.id
+    subresource_names              = ["registry"]
+    is_manual_connection           = false
+  }
+  private_dns_zone_group {
+    name                 = "default"
+    private_dns_zone_ids = [azurerm_private_dns_zone.workload["acr"].id]
+  }
+  depends_on = [azurerm_private_dns_zone_virtual_network_link.workload]
+}
+
 resource "azurerm_private_endpoint" "workload" {
   for_each            = local.private_endpoint_targets
   name                = format("%s-%s-pe", var.prefix, each.key)

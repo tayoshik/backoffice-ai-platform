@@ -40,8 +40,9 @@ resource "azurerm_linux_web_app" "web" {
     WEBSITE_PULL_IMAGE_OVER_VNET        = "true"
     WEBSITES_ENABLE_APP_SERVICE_STORAGE = "false"
     API_PRIVATE_FQDN                    = azurerm_linux_web_app.api.default_hostname
+    APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.api.connection_string
   }
-  depends_on = [azurerm_role_assignment.web_acr_pull]
+  depends_on = [azurerm_role_assignment.web_acr_pull, azurerm_private_endpoint.acr]
 }
 
 resource "azurerm_linux_web_app" "api" {
@@ -85,8 +86,9 @@ resource "azurerm_linux_web_app" "api" {
     BLOB_ENDPOINT                       = data.azurerm_storage_account.documents.primary_blob_endpoint
     QUARANTINE_CONTAINER                = azurerm_storage_container.quarantine.name
     PROCESSED_CONTAINER                 = azurerm_storage_container.processed.name
+    APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.api.connection_string
   }
-  depends_on = [azurerm_role_assignment.api_acr_pull]
+  depends_on = [azurerm_role_assignment.api_acr_pull, azurerm_private_endpoint.acr]
 }
 
 resource "azurerm_container_app_environment" "worker" {
@@ -155,6 +157,26 @@ resource "azurerm_container_app" "worker" {
         value = azurerm_cosmosdb_account.documents.endpoint
       }
       env {
+        name  = "COSMOS_DATABASE"
+        value = azurerm_cosmosdb_sql_database.application.name
+      }
+      env {
+        name  = "COSMOS_CONTAINER"
+        value = azurerm_cosmosdb_sql_container.document_outbox.name
+      }
+      env {
+        name  = "BLOB_ENDPOINT"
+        value = data.azurerm_storage_account.documents.primary_blob_endpoint
+      }
+      env {
+        name  = "OPENAI_DEPLOYMENT"
+        value = azurerm_cognitive_deployment.summarizer.name
+      }
+      env {
+        name  = "APPLICATIONINSIGHTS_CONNECTION_STRING"
+        value = azurerm_application_insights.api.connection_string
+      }
+      env {
         name  = "SEARCH_ENDPOINT"
         value = format("https://%s.search.windows.net", azurerm_search_service.documents.name)
       }
@@ -168,5 +190,25 @@ resource "azurerm_container_app" "worker" {
       }
     }
   }
-  depends_on = [azurerm_role_assignment.worker_acr_pull]
+
+  # Fail closed: no Worker rollout before scan events are fully configured.
+  # A passing Terraform precondition does not verify real scan authenticity.
+  lifecycle {
+    precondition {
+      condition = (
+        var.enable_storage_defender &&
+        var.enable_defender_event_delivery &&
+        var.defender_public_topic_exception_approved &&
+        var.eventgrid_servicebus_exception_approved &&
+        can(regex("^[0-9a-fA-F-]{36}$", var.defender_publisher_principal_object_id))
+      )
+      error_message = "BLOCKED: Worker requires approved Defender scan event chain and verified publisher identity."
+    }
+  }
+  depends_on = [
+    azurerm_role_assignment.worker_acr_pull,
+    azurerm_private_endpoint.acr,
+    azurerm_security_center_storage_defender.documents,
+    azurerm_eventgrid_event_subscription.scan_result_delivery
+  ]
 }

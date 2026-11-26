@@ -117,3 +117,21 @@ variable "defender_public_topic_exception_approved" {
   default     = false
   description = "Explicit approval that Defender cannot publish to a private-only Event Grid topic."
 }
+
+# The publisher is an approved existing Defender for Storage enterprise
+# service principal; never infer it from the Event Grid topic's identity.
+variable "defender_publisher_principal_object_id" {
+  type        = string
+  default     = ""
+  description = "Verified enterprise tenant object ID for Defender for Storage event publishing."
+  validation {
+    condition     = var.defender_publisher_principal_object_id == "" || can(regex("^[0-9a-fA-F-]{36}$", var.defender_publisher_principal_object_id))
+    error_message = "Provide the verified Defender publisher service principal object UUID."
+  }
+}
+
+variable "eventgrid_servicebus_exception_approved" {
+  type        = bool
+  default     = false
+  description = "External approval of default-deny public Service Bus surface with trusted Microsoft services bypass."
+}

@@ -1,0 +1,34 @@
+name: T112 product source readiness (offline only)
+on:
+  pull_request:
+    paths:
+      - "assurance/t112_source_binding.py"
+      - "scripts/check_t112_source_binding.py"
+      - "tests/test_t112_source_binding.py"
+      - "docs/T112_PRODUCT_SOURCE_READINESS.md"
+      - ".github/workflows/t112-source-readiness.yml"
+  push:
+    branches:
+      - "audit/t112-source-binding-20261126"
+permissions:
+  contents: read
+jobs:
+  synthetic-provenance-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline fail-closed source provenance unit tests
+        run: python3 -m unittest discover -s tests -p 'test_t112_source_binding.py' -v
+      - name: Confirm product source is not silently marked available
+        run: |
+          python3 scripts/check_t112_source_binding.py > /tmp/t112_readiness.json
+          python3 - <<'PYCODE'
+          import json
+          with open('/tmp/t112_readiness.json',encoding='utf-8') as f:
+              report=json.load(f)
+          assert report['source_binding']=='BLOCKED'
+          assert report['real_sut_execution']=='NOT_EXECUTED'
+          assert report['release_gate']=='NO_GO'
+          print('Expected blocked status confirmed; no real-SUT success claimed')
+          PYCODE

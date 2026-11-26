@@ -9,18 +9,18 @@ resource "azurerm_service_plan" "web" {
 }
 
 resource "azurerm_linux_web_app" "web" {
-  name                          = format("%s-web", var.prefix)
-  resource_group_name           = local.resource_group_name
-  location                      = local.location
-  service_plan_id               = azurerm_service_plan.web.id
-  https_only                    = true
-  ftp_publish_basic_authentication_enabled = false
+  name                                           = format("%s-web", var.prefix)
+  resource_group_name                            = local.resource_group_name
+  location                                       = local.location
+  service_plan_id                                = azurerm_service_plan.web.id
+  https_only                                     = true
+  ftp_publish_basic_authentication_enabled       = false
   webdeploy_publish_basic_authentication_enabled = false
-  vnet_image_pull_enabled = true
-  public_network_access_enabled = false
-  virtual_network_subnet_id     = data.azurerm_subnet.integration.id
-  client_affinity_enabled       = false
-  tags                          = local.common_tags
+  vnet_image_pull_enabled                        = true
+  public_network_access_enabled                  = false
+  virtual_network_subnet_id                      = data.azurerm_subnet.integration.id
+  client_affinity_enabled                        = false
+  tags                                           = local.common_tags
 
   identity {
     type         = "UserAssigned"
@@ -49,30 +49,30 @@ resource "azurerm_linux_web_app" "web" {
 }
 
 resource "azurerm_linux_web_app" "api" {
-  name                          = format("%s-api", var.prefix)
-  resource_group_name           = local.resource_group_name
-  location                      = local.location
-  service_plan_id               = azurerm_service_plan.web.id
-  https_only                    = true
-  ftp_publish_basic_authentication_enabled = false
+  name                                           = format("%s-api", var.prefix)
+  resource_group_name                            = local.resource_group_name
+  location                                       = local.location
+  service_plan_id                                = azurerm_service_plan.web.id
+  https_only                                     = true
+  ftp_publish_basic_authentication_enabled       = false
   webdeploy_publish_basic_authentication_enabled = false
-  vnet_image_pull_enabled = true
-  public_network_access_enabled = false
-  virtual_network_subnet_id     = data.azurerm_subnet.integration.id
-  client_affinity_enabled       = false
-  tags                          = local.common_tags
+  vnet_image_pull_enabled                        = true
+  public_network_access_enabled                  = false
+  virtual_network_subnet_id                      = data.azurerm_subnet.integration.id
+  client_affinity_enabled                        = false
+  tags                                           = local.common_tags
 
   # API contract: explicit Entra bearer validation before any application route.
   # Department/role authorizations remain application-owned and formally OPEN.
   auth_settings_v2 {
-    auth_enabled = true
+    auth_enabled           = true
     require_authentication = true
-    require_https = true
+    require_https          = true
     unauthenticated_action = "Return401"
     active_directory_v2 {
-      client_id = var.api_app_registration_client_id
-      tenant_auth_endpoint = format("https://login.microsoftonline.com/%s/v2.0/", var.entra_tenant_id)
-      allowed_audiences = var.api_token_audiences
+      client_id                       = var.api_app_registration_client_id
+      tenant_auth_endpoint            = format("https://login.microsoftonline.com/%s/v2.0/", var.entra_tenant_id)
+      allowed_audiences               = var.api_token_audiences
       jwt_allowed_client_applications = var.allowed_api_client_app_ids
     }
     login {

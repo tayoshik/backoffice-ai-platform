@@ -22,6 +22,32 @@ resource "azurerm_linux_web_app" "web" {
   client_affinity_enabled                        = false
   tags                                           = local.common_tags
 
+  # User journey: anonymous browser -> Entra sign-in -> Web session.
+  # Real authorization (roles, departments, document ACL) stays in API code.
+  auth_settings_v2 {
+    auth_enabled           = true
+    require_authentication = true
+    require_https          = true
+    unauthenticated_action = "RedirectToLoginPage"
+    default_provider       = "azureactivedirectory"
+
+    active_directory_v2 {
+      client_id = var.web_app_registration_client_id
+      tenant_auth_endpoint = format("https://login.microsoftonline.com/%s/v2.0/", var.entra_tenant_id)
+      client_secret_setting_name = "OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID"
+    }
+    login {
+      token_store_enabled = false
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition = var.web_sso_approved && var.web_app_registration_client_id != var.api_app_registration_client_id
+      error_message = "BLOCKED: Web SSO app registration and its external managed-identity federation require independent approval; Web/API client IDs must differ."
+    }
+  }
+
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.web.id]
@@ -29,7 +55,6 @@ resource "azurerm_linux_web_app" "web" {
   site_config {
     always_on                                     = true
     ftps_state                                    = "Disabled"
-    health_check_path                             = "/healthz"
     vnet_route_all_enabled                        = true
     container_registry_use_managed_identity       = true
     container_registry_managed_identity_client_id = azurerm_user_assigned_identity.web.client_id
@@ -43,6 +68,7 @@ resource "azurerm_linux_web_app" "web" {
     WEBSITE_PULL_IMAGE_OVER_VNET          = "true"
     WEBSITES_ENABLE_APP_SERVICE_STORAGE   = "false"
     API_PRIVATE_FQDN                      = azurerm_linux_web_app.api.default_hostname
+    OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID = azurerm_user_assigned_identity.web.client_id
     APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.api.connection_string
   }
   depends_on = [azurerm_role_assignment.web_acr_pull, azurerm_private_endpoint.acr]

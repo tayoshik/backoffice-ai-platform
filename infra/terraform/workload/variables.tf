@@ -170,3 +170,21 @@ variable "allowed_api_client_app_ids" {
     error_message = "Supply a nonempty list of approved caller application UUIDs."
   }
 }
+
+# The Web UI has a SEPARATE single-tenant Entra confidential app registration.
+# The matching Federated Identity Credential (issuer/subject/audience) is
+# provisioned and approved outside this Terraform workload root.
+variable "web_app_registration_client_id" {
+  type        = string
+  description = "Approved single-tenant Web UI app registration client ID; must differ from API."
+  validation {
+    condition     = can(regex("^[0-9a-fA-F-]{36}$", var.web_app_registration_client_id))
+    error_message = "Supply a tenant-approved Web app registration UUID."
+  }
+}
+
+variable "web_sso_approved" {
+  type        = bool
+  default     = false
+  description = "Human review reference only; separate external attestation of Web MI FIC, callback URI and sign-in policy is mandatory."
+}

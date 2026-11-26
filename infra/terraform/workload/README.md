@@ -127,3 +127,35 @@ https://learn.microsoft.com/en-us/azure/defender-for-cloud/introduction-malware-
   API-to-Web delegation, Worker business-level authorization and
   denial tests remain P0 OPEN. This is an API network-edge AuthV2
   candidate, not proof of actual authenticated sessions or token checks.
+
+## T106: Web user interaction SSO - code candidate, actual Entra sign-in NOT VERIFIED
+
+- A Web-only Entra client registration is a required, externally approved
+  configuration input, distinct from the existing API registration.
+- Web AuthV2 requires an interactive redirect to Azure Active Directory,
+  HTTPS and authenticated sessions. API continues to return 401 on
+  unauthenticated REST calls; do NOT make API endpoints redirect to login.
+- Web avoids a raw client secret using an App Service-managed-identity
+  federation assertion: the app setting OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID
+  contains ONLY the existing Web user-assigned identity CLIENT ID (not a
+  credential); active_directory_v2 uses its setting name. Microsoft's
+  required matching Entra Federated Identity Credential (FIC), redirect URI,
+  client permissions, consent and actual end-user sign-in are EXTERNAL.
+- ENTRA_FIC_NOT_VERIFIED: an approved service principal FIC is not managed
+  or attested by these HCL resources; the Web SSO approval input defaults
+  to false and Web client ID must differ from API client ID.
+- The Web App unauthenticated /healthz probe is removed to avoid pretending
+  a protected login page is an anonymous health endpoint. A separate approved
+  health/readiness monitor still needs design and application implementation.
+- WEB_TO_API_DELEGATION_NOT_VERIFIED: a Web browser session is not proof of
+  an API access token with the API's approved audience, delegated scope,
+  azp/client, roles or correct user subject. Web-to-API token acquisition,
+  signed actor mapping and resource-level authorization require the actual
+  Web/API sources, formal contracts and 401/403/IDOR end-to-end tests.
+- If deploying a private Application Gateway, externally review origin Host,
+  forwarded headers, permitted redirect hosts, private Entra callback URI,
+  corporate DNS and TLS. Do not add an open redirect allowlist.
+- T106 Step1 matrix describes 42 provisional actors x 3 emulated browser
+  profiles x 3 operation families = 378 design cases. No real browser or
+  physical device was executed. T106 source tests were committed first
+  and intentionally Red in CI before this HCL change.

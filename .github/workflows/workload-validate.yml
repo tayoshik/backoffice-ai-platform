@@ -10,6 +10,7 @@ on:
       - "tests/test_workload_security_gates.py"
       - "tests/test_web_sso_contract.py"
       - "tests/test_web_api_delegation.py"
+      - "tests/test_t108_operational_defense.py"
       - "assurance/actor_tdd/api_delegation_scenarios.mjs"
       - "assurance/actor_tdd/api_delegation_scenarios.test.mjs"
       - "assurance/actor_tdd/playwright_api_delegation.spec.mjs"
@@ -28,6 +29,7 @@ on:
       - "tests/test_workload_security_gates.py"
       - "tests/test_web_sso_contract.py"
       - "tests/test_web_api_delegation.py"
+      - "tests/test_t108_operational_defense.py"
       - "assurance/actor_tdd/api_delegation_scenarios.mjs"
       - "assurance/actor_tdd/api_delegation_scenarios.test.mjs"
       - "assurance/actor_tdd/playwright_api_delegation.spec.mjs"
@@ -65,6 +67,8 @@ jobs:
         run: python3 -m unittest discover -s tests -p "test_web_api_delegation.py" -v
       - name: T107 actor delegation design matrix
         run: node --test assurance/actor_tdd/api_delegation_scenarios.test.mjs
+      - name: T108 test-first DLQ and evidence retention gates
+        run: python3 -m unittest discover -s tests -p "test_t108_operational_defense.py" -v
       - name: Assert tracked HCL formatting
         run: terraform -chdir=infra/terraform/workload fmt -recursive -check -diff
       - name: Terraform init without state backend or Azure login

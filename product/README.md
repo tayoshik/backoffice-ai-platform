@@ -129,6 +129,6 @@ SHA-256 check after Put Block List. The development cap is 64 MiB per file and
 256 KiB per block; 256 blocks maximum. A repeated successful upload performs
 read-only reconciliation, never overwrites an existing blob.
 
-See `docs/T128_BLOB_BLOCK_UPLOAD_OFFLINE.md`. T128 adds 55 synthetic tests; the
-local suite has 259 tests and does not prove real Azure interoperability.
+See `docs/T128_BLOB_BLOCK_UPLOAD_OFFLINE.md`. T128 adds 57 synthetic tests; the
+local suite has 261 tests and does not prove real Azure interoperability.
 Formal ST 0/20, release NO-GO.

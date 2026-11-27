@@ -26,6 +26,8 @@ MAX_BLOCKS = 256
 MAX_XML_BYTES = 512 * 1024
 _HEX64 = re.compile(r'^[0-9a-f]{64}$')
 _B64 = re.compile(r'^[A-Za-z0-9+/]+={0,2}$')
+_ACCOUNT = re.compile(r'^[a-z0-9]{3,24}$')
+_CONTAINER = re.compile(r'^(?=.{3,63}$)[a-z0-9]+(?:-[a-z0-9]+)*$')
 
 
 def _blocked(code: str):
@@ -171,8 +173,12 @@ class BlobBlockUpload:
     """
     def __init__(self, rest: AzureRest, account: str, container: str):
         self.rest = rest
-        self.host = f'{_name(account)}.blob.core.windows.net'
-        self.container = _name(container)
+        if not isinstance(account,str) or not _ACCOUNT.fullmatch(account):
+            _blocked('INVALID_RESOURCE_IDENTIFIER')
+        if not isinstance(container,str) or not _CONTAINER.fullmatch(container):
+            _blocked('BLOB_CONTAINER_NAME_INVALID')
+        self.host = f'{account}.blob.core.windows.net'
+        self.container = container
 
     def _call(self, method, blob_id, *, query='', headers=None, body=None):
         _name(blob_id)
@@ -244,8 +250,8 @@ class BlobBlockUpload:
             head = self._head(blob_id)
         if head is None:
             _blocked('BLOB_NOT_COMMITTED')
-        sha = _header(head.headers, 'x-ms-meta-source-sha256')
-        uid = _header(head.headers, 'x-ms-meta-upload-id')
+        sha = _header(head.headers, 'x-ms-meta-sourcesha256')
+        uid = _header(head.headers, 'x-ms-meta-uploadid')
         size = _header(head.headers, 'Content-Length')
         etag = _header(head.headers, 'ETag')
         md5 = _header(head.headers, 'Content-MD5')
@@ -318,8 +324,8 @@ class BlobBlockUpload:
                     headers={'Content-Type':'application/xml', 'If-None-Match':'*',
                              'x-ms-blob-content-type':'application/octet-stream',
                              'x-ms-blob-content-md5':plan['content_md5'],
-                             'x-ms-meta-source-sha256':plan['source_sha256'],
-                             'x-ms-meta-upload-id':plan['upload_id']})
+                             'x-ms-meta-sourcesha256':plan['source_sha256'],
+                             'x-ms-meta-uploadid':plan['upload_id']})
             except ProtocolBlocked as e:
                 if str(e)=='NETWORK_UNAVAILABLE':
                     _blocked('BLOB_COMMIT_OUTCOME_UNKNOWN_RECONCILE_REQUIRED')

@@ -62,8 +62,8 @@ class MemoryAzureBlob:
         if method=='HEAD':
             if self.blob is None:
                 return Response(404,{},b'')
-            props={'x-ms-meta-source-sha256':self.properties.get('sha',''),
-                   'x-ms-meta-upload-id':self.properties.get('uid',''),
+            props={'x-ms-meta-sourcesha256':self.properties.get('sha',''),
+                   'x-ms-meta-uploadid':self.properties.get('uid',''),
                    'Content-Length':str(len(self.blob)),
                    'Content-MD5':self.properties.get('md5',''),
                    'ETag':'"changed"' if self.head_etag_change and sum(x[0]=='HEAD' for x in self.calls)>1 else self.etag}
@@ -124,7 +124,7 @@ class MemoryAzureBlob:
             self.committed=[(i,self.staged[i]) for i in ids]
             self.blob=b''.join(self.staged[i] for i in ids)
             self.staged.clear()
-            self.properties={'sha':headers['x-ms-meta-source-sha256'],'uid':headers['x-ms-meta-upload-id'],
+            self.properties={'sha':headers['x-ms-meta-sourcesha256'],'uid':headers['x-ms-meta-uploadid'],
                              'md5':headers['x-ms-blob-content-md5']}
             if self.loss_commit_once:
                 self.loss_commit_once=False
@@ -354,6 +354,16 @@ class BlobBlockProtocolTests(unittest.TestCase):
         self.remote.committed=[('ZmFrZQ==',b'fake')]
         self.blocked('BLOB_EXISTING_CONTENT_CONFLICT',lambda:self.blob.resume_upload(self.path,self.plan))
         self.assertEqual(0,len([x for x in self.remote.calls if x[0]=='PUT']))
+    def test_56_metadata_keys_are_valid_azure_identifiers(self):
+        self.blob.resume_upload(self.path,self.plan)
+        commit=next(c for c in self.remote.calls if c[0]=='PUT' and c[1].endswith('?comp=blocklist'))
+        metadata=[k[len('x-ms-meta-'):] for k in commit[2] if k.startswith('x-ms-meta-')]
+        self.assertEqual(set(metadata), {'sourcesha256','uploadid'})
+        self.assertTrue(all(re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', k) for k in metadata))
+    def test_57_invalid_azure_container_name(self):
+        self.blocked('BLOB_CONTAINER_NAME_INVALID',
+                     lambda:BlobBlockUpload(AzureRest(self.token,self.remote),'storage001','Invalid_Container'))
+
     def test_55_manifest_block_hash_mismatch(self):
         tampered=json.loads(json.dumps(self.plan));tampered['blocks'][0]['sha256']='f'*64
         self.blocked('BLOB_SOURCE_CHANGED',lambda:self.blob.resume_upload(self.path,tampered))

@@ -6,11 +6,11 @@
 
 T127 introduced a Cosmos DB `Document` + `Outbox` same-partition REST batch in `boai/azure_rest.py`; that adapter remains disconnected from the SQLite Web/API/Worker. T128 introduces a separate bounded Azure Blob staging protocol in `boai/blob_blocks.py`, also not wired to the running product. The Terraform workload defines the private `quarantine` Blob container alongside `processed` and `audit-evidence`. These are approved architectural intentions, not deployed configuration evidence.
 
-The T127 source snapshot is SHA-256 pinned in the portable T128 ZIP. Existing T127 atomic-outbox tests remain intact and the new module adds 55 independent synthetic tests. Source/tests were never run against live Azure endpoints and no user credentials were acquired.
+The T127 source snapshot is SHA-256 pinned in the portable T128 ZIP. Existing T127 atomic-outbox tests remain intact and the new module adds 57 independent synthetic tests. Source/tests were never run against live Azure endpoints and no user credentials were acquired.
 
 ## REST operations and safety boundaries
 
-`BlobBlockUpload(AzureRest(managed_identity), account, 'quarantine')` uses a restricted account/container/blob-name grammar and the Blob Managed Identity audience `https://storage.azure.com/`. The host is constructed from the validated account name; no caller-provided full URL, SAS, proxy, arbitrary redirect, or authorization-header override is permitted. Transport uses the existing redirect-denying, TLS-verifying `UrlLibTransport`. Request bodies and responses are limited; all tests inject in-memory protocol doubles instead of sending actual HTTPS traffic.
+`BlobBlockUpload(AzureRest(managed_identity), account, 'quarantine')` uses a restricted account/container/blob-name grammar and the Blob Managed Identity audience `https://storage.azure.com/`. Storage account and container names use Azure-specific DNS naming restrictions; metadata keys use the Azure-valid identifiers `sourcesha256` and `uploadid`. The host is constructed from the validated account name; no caller-provided full URL, SAS, proxy, arbitrary redirect, or authorization-header override is permitted. Transport uses the existing redirect-denying, TLS-verifying `UrlLibTransport`. Request bodies and responses are limited; all tests inject in-memory protocol doubles instead of sending actual HTTPS traffic.
 
 | Phase | Azure Blob REST method | Control |
 |---|---|---|
@@ -19,7 +19,7 @@ The T127 source snapshot is SHA-256 pinned in the portable T128 ZIP. Existing T1
 | Preflight | `HEAD /quarantine/{id}` | If a blob is committed, verify fixed metadata, ETag, block list and **all bytes** by ranged GET; mismatched blobs block writes |
 | Resume | `GET ?comp=blocklist&blocklisttype=all` | Determine staged block IDs and sizes; unknown/mismatched blocks fail closed |
 | Stage | `PUT ?comp=block&blockid={base64}` | Deterministic equal-size block IDs, Content-MD5 for transport, immutable source-hash check |
-| Commit | `PUT ?comp=blocklist` | Ordered Uncommitted XML entries, `If-None-Match: *`, full-file MD5 property, source SHA-256 and upload ID metadata |
+| Commit | `PUT ?comp=blocklist` | Ordered Uncommitted XML entries, `If-None-Match: *`, full-file MD5 property, source SHA-256 and upload ID metadata using Azure-valid keys `sourcesha256` and `uploadid` |
 | Verify | `HEAD`, `GET` with `x-ms-range` and `If-Match`, then `HEAD` | Match size, metadata, ordered block list, per-block and full-content SHA-256, stable ETag |
 
 The content checksum is SHA-256. MD5 is used only for Azure transport integrity and metadata compatibility and is *not* treated as collision-resistant authenticity. The server-supplied metadata is not accepted as proof of content: final readback checks actual bytes. A completed upload is idempotent: a fresh process uses the same fixed ID and manifest to verify the already committed blob, issuing no new PUT requests.
@@ -59,7 +59,7 @@ python3 -m unittest discover -s tests -v
 python3 -m unittest discover -s tests -p 'test_t128_blob_blocks.py' -v
 ```
 
-T128 adds 55 tests for immutable plans, path safety, source mutation, lost stage and lost commit acknowledgments, restart, wrong blobs, 401/403/409/429, malformed block lists, poison/stale chunks, wrong range responses, full SHA, ETag changes and maximum file size. Total local tests: **259/259**. All transport is synthetic. GitHub Actions separately re-runs the same tests after the PR push.
+T128 adds 57 tests for immutable plans, path safety, source mutation, lost stage and lost commit acknowledgments, restart, wrong blobs, 401/403/409/429, malformed block lists, poison/stale chunks, wrong range responses, full SHA, ETag changes and maximum file size. Total local tests: **261/261**. All transport is synthetic. GitHub Actions separately re-runs the same tests after the PR push.
 
 ## Next engineering gates
 
@@ -76,3 +76,4 @@ T128 adds 55 tests for immutable plans, path safety, source mutation, lost stage
 - https://learn.microsoft.com/en-us/rest/api/storageservices/get-block-list
 - https://learn.microsoft.com/en-us/rest/api/storageservices/get-blob-properties
 - https://learn.microsoft.com/en-us/rest/api/storageservices/get-blob
+- https://learn.microsoft.com/en-us/rest/api/storageservices/naming-and-referencing-containers--blobs--and-metadata

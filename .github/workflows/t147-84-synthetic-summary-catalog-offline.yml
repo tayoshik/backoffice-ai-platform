@@ -1,0 +1,45 @@
+name: T147 84 synthetic summary variants and strict OOXML runtime (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/summary_variants.py'
+      - 'product/tests/test_t147_summary_variants.py'
+      - 'product/boai/formats.py'
+      - 'product/tests/test_t118_formats.py'
+      - 'product/tests/test_t146_runtime_format_hotfix.py'
+      - 'docs/T147_84_SYNTHETIC_SUMMARY_VARIANTS.md'
+      - '.github/workflows/t147-84-synthetic-summary-catalog-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/summary_variants.py'
+      - 'product/tests/test_t147_summary_variants.py'
+      - 'product/boai/formats.py'
+      - 'product/tests/test_t118_formats.py'
+      - 'product/tests/test_t146_runtime_format_hotfix.py'
+permissions:
+  contents: read
+jobs:
+  t147-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check all 84 synthetic variants
+        run: |
+          cd product
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_t147_summary_variants.py' -v
+      - name: Check strict OOXML T118 runtime
+        run: |
+          cd product
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_t118_formats.py' -q
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_t146_runtime_format_hotfix.py' -q
+      - name: Full product regression
+        run: |
+          cd product
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q
+      - name: Never claim production readiness
+        run: |
+          grep -q 'NO_GO' docs/T147_84_SYNTHETIC_SUMMARY_VARIANTS.md

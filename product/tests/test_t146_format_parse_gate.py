@@ -103,7 +103,7 @@ class FormatGateTests(unittest.TestCase):
     def test_008_old_cfb_truncated(self):
         self.bad('legacy.xls',p._MAGIC+b'abc','HOLD_LEGACY_CFB')
     def test_009_text_unicode_preview(self):
-        self.assertIn('要約',self.valid('note.txt','要約 メモ'.encode(),'PARSED_CANDIDATE_UNATTESTED')['preview5120'])
+        self.assertIn('\\u8981\\u7d04',self.valid('note.txt','\\u8981\\u7d04 \\u30e1\\u30e2'.encode(),'PARSED_CANDIDATE_UNATTESTED')['preview5120'])
     def test_010_md_utf8(self):
         self.valid('policy.md',b'# Policy','PARSED_CANDIDATE_UNATTESTED')
     def test_011_zip_valid_mixed(self):

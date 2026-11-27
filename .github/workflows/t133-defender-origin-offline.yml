@@ -1,0 +1,46 @@
+name: T133 Defender origin and IAM contract (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/defender_origin_gate.py'
+      - 'product/tests/test_t133_origin_gate.py'
+      - 'docs/T133_DEFENDER_ORIGIN_TRUST_CONTRACT.md'
+      - '.github/workflows/t133-defender-origin-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/defender_origin_gate.py'
+      - 'product/tests/test_t133_origin_gate.py'
+      - 'docs/T133_DEFENDER_ORIGIN_TRUST_CONTRACT.md'
+      - '.github/workflows/t133-defender-origin-offline.yml'
+permissions:
+  contents: read
+jobs:
+  origin-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: T133 Python syntax
+        run: python3 -m py_compile product/boai/defender_origin_gate.py product/tests/test_t133_origin_gate.py
+      - name: T133 synthetic origin trust and IAM contract
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t133_origin_gate.py' -v
+      - name: Full offline product regression
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: Origin evidence never authorizes publication
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai.defender_origin_gate import _result
+          r = _result("CORROBORATED_UNATTESTED", "fixture")
+          assert r["publisher_attested"] is False
+          assert r["defender_verified_clean"] is False
+          assert r["document_release_authorized"] is False
+          assert r["document_state"] == "PENDING_SCAN"
+          from boai.azure_rest import azure_readiness
+          assert azure_readiness()["release"] == "NO_GO"
+          assert azure_readiness()["signed_st"] == "0/20"
+          print("T133_OFFLINE_UNATTESTED_NO_RELEASE=PASS")
+          PY

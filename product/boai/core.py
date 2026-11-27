@@ -252,12 +252,17 @@ def audit_events(db, actor_id):
 def claim_job(db, *, now=None, lease_seconds=30):
     now = time.time() if now is None else now
     with transaction(db):
-        row = db.execute("""SELECT * FROM jobs WHERE status='QUEUED'
-           OR (status='LEASED' AND lease_until <= ?) ORDER BY created_at LIMIT 1""", (now,)).fetchone()
+        # Retire all due, exhausted leases atomically, then continue to another
+        # runnable job in the SAME claim. A terminal head must not starve others.
+        db.execute("""UPDATE jobs SET status='DLQ',outcome='ATTEMPT_LIMIT',
+           lease_token=NULL,lease_until=0 WHERE attempts>=?
+           AND (status='QUEUED' OR (status='LEASED' AND lease_until<=?))""",
+           (MAX_ATTEMPTS, now))
+        row = db.execute("""SELECT * FROM jobs
+           WHERE (status='QUEUED' OR (status='LEASED' AND lease_until<=?))
+           AND attempts < ? ORDER BY created_at LIMIT 1""",
+           (now, MAX_ATTEMPTS)).fetchone()
         if row is None:
-            return None
-        if row["attempts"] >= MAX_ATTEMPTS:
-            db.execute("UPDATE jobs SET status='DLQ', outcome='ATTEMPT_LIMIT', lease_token=NULL WHERE id=?", (row["id"],))
             return None
         token = secrets.token_hex(24)
         db.execute("""UPDATE jobs SET status='LEASED', attempts=attempts+1,
@@ -305,10 +310,13 @@ def settle_job(db, claim, *, now=None):
         return outcome
 
 
-def fail_job(db, claim):
+def fail_job(db, claim, *, now=None):
+    now = time.time() if now is None else now
     with transaction(db):
         row = db.execute("SELECT * FROM jobs WHERE id=?", (claim["id"],)).fetchone()
-        if not row or row["status"] != "LEASED" or row["lease_token"] != claim["lease_token"]:
+        if (not row or row["status"] != "LEASED"
+                or row["lease_until"] <= now
+                or row["lease_token"] != claim["lease_token"]):
             return "STALE_LEASE_REJECTED"
         status = "DLQ" if row["attempts"] >= MAX_ATTEMPTS else "QUEUED"
         db.execute("UPDATE jobs SET status=?,outcome='DEV_FAILURE',lease_token=NULL,lease_until=0 WHERE id=?",

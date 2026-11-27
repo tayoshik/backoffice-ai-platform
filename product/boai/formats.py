@@ -182,6 +182,16 @@ def extract_preview(filename, data):
     ext = validate_document(filename, data)
     if ext in ARCHIVE_ONLY_SUFFIXES:
         return None, None, False
+    if ext in XML_OFFICE_SUFFIXES:
+        # T147: fail closed before publishing any local OOXML text preview.
+        # Exact OOXML relationships, visible sheets and active-content checks
+        # are performed by the T146 parser. This is NEVER Defender clearance.
+        import hashlib
+        from .format_parse_gate import inspect_document
+        candidate=inspect_document(filename,data,pinned_sha256=hashlib.sha256(data).hexdigest())
+        if candidate['state'] != 'PARSED_CANDIDATE_UNATTESTED':
+            raise FormatError('OFFICE_STRICT_'+candidate['state'])
+        return candidate['preview256'],candidate['preview5120'],True
     if ext in TEXT_SUFFIXES:
         content = data.decode('utf-8')
     else:

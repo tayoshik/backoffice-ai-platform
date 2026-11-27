@@ -51,8 +51,12 @@ print('SCAN_RESULT_CANDIDATE_ONLY_NO_GO=PASS')
 PY
 ```
 
-T131 adds **65 synthetic tests**; cumulative full product suite is **448/448 PASS** in the local offline execution. All network transports and scanned results are deterministic fakes; no real Azure credentials or resources were accessed.
+T131 adds **65 synthetic tests**; cumulative full product suite is **449/449 PASS** in the local offline execution. All network transports and scanned results are deterministic fakes; no real Azure credentials or resources were accessed.
 
 ## Next priority (T132)
 
 Establish **independent origin and scan evidence attestation** using an actual Defender-enabled Azure account, with approved Event Grid publication identity and an independently authorized Blob tag/index read, then separately implement a safe document transition using Cosmos ETag CAS, explicit authorization and a bounded replay ledger. A real Service Bus receiver and secured deployment would require an authenticated runtime, permission review and controlled Azure test. Do not count local tests as formal ST.
+
+### T118 inherited regression fixture correction
+
+The earlier T118 HTTP ZIP replay test intermittently returned 409 when a ZIP fixture was regenerated across the DOS/ZIP two-second local timestamp boundary. The bytes were no longer identical, so the idempotency guard correctly refused a replay. The **test fixture only** now pins each ZIP entry timestamp to a fixed 2024 value; no production idempotency logic was weakened or changed. One new regression checks stable bytes and timestamps. Total offline tests: **449** (T131 65, preexisting 383, deterministic fixture 1).

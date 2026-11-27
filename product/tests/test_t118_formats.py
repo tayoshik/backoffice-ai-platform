@@ -16,7 +16,12 @@ def zmake(files, compression=zipfile.ZIP_DEFLATED):
     buf=io.BytesIO()
     with zipfile.ZipFile(buf,'w',compression=compression) as z:
         for name,body in files:
-            z.writestr(name,body)
+            # ZIP members' default local timestamps change every two seconds.
+            # Stable fixture bytes are required to test idempotent *replay*,
+            # rather than spuriously reporting a new archive as a conflict.
+            entry=zipfile.ZipInfo(name,date_time=(2024,1,1,0,0,0))
+            entry.compress_type=compression
+            z.writestr(entry,body)
     return buf.getvalue()
 
 
@@ -38,6 +43,13 @@ class FormatTests(unittest.TestCase):
     def assert_bad(self, name, content, expected):
         with self.assertRaises(formats.FormatError) as e:formats.validate_document(name,content)
         self.assertEqual(e.exception.code,expected)
+
+    def test_00_zip_fixture_has_stable_bytes_and_timestamp(self):
+        first=zmake([('a.txt','a123'),('b.txt','b123')])
+        second=zmake([('a.txt','a123'),('b.txt','b123')])
+        self.assertEqual(first,second)
+        with zipfile.ZipFile(io.BytesIO(first)) as archive:
+            self.assertTrue(all(x.date_time==(2024,1,1,0,0,0) for x in archive.infolist()))
 
     def test_01_docx_preview(self):
         data=docx()

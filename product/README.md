@@ -176,7 +176,7 @@ claims are left for manual review. A matching `No threats found` claim is **not
 publisher authentication** and never changes `PENDING_SCAN` or releases a
 Blob. A lost Complete acknowledgement is not automatically retried.
 
-65 new no-network tests, total offline suite 448. This single-host protocol
+65 new no-network tests, total offline suite 449. This single-host protocol
 reference is not connected to T118 Web/API/Worker or real Azure. See
 `docs/T131_DEFENDER_SCAN_RESULT_INBOX_OFFLINE.md`. Formal ST 0/20;
 release NO-GO.

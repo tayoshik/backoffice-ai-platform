@@ -1,0 +1,45 @@
+name: T127 Cosmos atomic Document+Outbox protocol (offline only)
+
+on:
+  push:
+    paths:
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t127_cosmos_atomic.py'
+      - 'product/tests/test_azure_rest.py'
+      - 'docs/T127_COSMOS_ATOMIC_OUTBOX.md'
+      - '.github/workflows/t127-cosmos-atomic-outbox-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t127_cosmos_atomic.py'
+      - 'product/tests/test_azure_rest.py'
+      - 'docs/T127_COSMOS_ATOMIC_OUTBOX.md'
+      - '.github/workflows/t127-cosmos-atomic-outbox-offline.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  python-stdlib-offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Run full offline regression
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -v
+      - name: Verify no real Azure dependencies or release claim
+        run: |
+          cd product
+          python3 - <<'PY'
+          from boai.azure_rest import azure_readiness
+          status = azure_readiness()
+          assert status['cosmos_atomic_document_outbox'] == 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED'
+          assert status['azure_live_calls'] == 'NOT_EXECUTED'
+          assert status['signed_st'] == '0/20'
+          assert status['release'] == 'NO_GO'
+          print('T127_OFFLINE_SAFETY_GATE=PASS')
+          PY

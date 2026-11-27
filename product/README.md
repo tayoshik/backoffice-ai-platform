@@ -93,7 +93,7 @@ The loopback-only Web page now supports selecting many `.txt` / `.md` files, one
 
 Each accepted item is committed separately and the batch can be sealed when all files are submitted. The Worker consumes staged items, atomically creates document + ACL + processing job, and then processes each job. Batch progress reports accepted, waiting, imported, processed, quarantined, duplicate and failed counters. An interrupted importer lease can be reclaimed; retries use bounded exponential backoff. A bounded 2000-item staged-queue watermark returns HTTP 429 for backpressure while the Worker catches up. No promise of infinite throughput, storage or uninterrupted processing is made.
 
-Limitations: each `.txt`/`.md` file must be at most **64 KiB** in UTF-8; no PDF/DOCX/XLSX/ZIP parsing, virus protection, OCR, generative summarization or large-file streaming is implemented. The local SQLite file stores plaintext synthetic document content. Status `COMPLETED` means development-only extractive previews finished, not an enterprise processing or security acceptance. Azure durable queues/outbox, real scanning, deployment monitoring and human UAT remain blocked.
+T117-era limitations (format restrictions below superseded by the T118 extension): each JSON `.txt`/`.md` upload is capped at **64 KiB** UTF-8; this original route does not implement PDF/DOCX/XLSX/ZIP parsing, virus protection, OCR, generative summarization or large-file streaming. The local SQLite file stores plaintext synthetic document content. Status `COMPLETED` means development-only extractive previews finished, not an enterprise processing or security acceptance. Azure durable queues/outbox, real scanning, deployment monitoring and human UAT remain blocked.
 
 Test (offline):
 
@@ -107,3 +107,12 @@ Test of 1000 small synthetic files, restart/reclaim, idempotency, CSRF/ACL, back
 ## T118 multi-format batch extension (local synthetic prototype only)
 
 The batch uploader accepts `.txt`, `.md`, `.pdf`, `.docx`, `.doc`, `.xlsx`, `.xls` and `.zip` on a **new binary upload route**. ZIP contents are checked for unsafe paths and bounded, then staged atomically as individual documents. DOCX and XLSX get limited stdlib XML text previews; PDF and legacy Office are **archived only** and explicitly counted as extraction unavailable. Neither safe-document declarations nor real malware scans, real AI summaries, or real Azure connectivity are proven. Max 8 MiB per individual request, max 2,000 ZIP entries and 64 MiB expanded, pending queue backpressure at 2,000. The original 64 KiB JSON text path remains compatible. See `docs/T118_MULTI_FORMAT_DURABLE_BULK.md` at repository root.
+
+## T127 Cosmos DB Document + Outbox transactional batch adapter
+
+`boai.azure_rest.CosmosRest.atomic_document_outbox` builds a validated, same-partition
+2-operation Azure Cosmos DB NoSQL REST transactional batch. It treats 409, 429,
+ambiguous transport, and malformed or partial results as failures requiring explicit
+reconciliation (two safe point reads) before further handling. This is an **offline
+adapter only**, not connected to the T118 SQLite product; no Azure call or signed ST
+was executed. For details see `docs/T127_COSMOS_ATOMIC_OUTBOX.md`.

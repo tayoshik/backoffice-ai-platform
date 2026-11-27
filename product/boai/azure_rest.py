@@ -243,8 +243,91 @@ class CosmosRest:
         return self.rest.call('cosmos',self.host,'PUT',self.path+'/'+_name(document['id']),
                               headers=h,body=_json_bytes(document))
 
-    def atomic_document_outbox(self, *args, **kwargs):
-        raise ProtocolBlocked('COSMOS_ATOMIC_BATCH_NOT_IMPLEMENTED')
+    @staticmethod
+    def _document_outbox_inputs(partition_key, document, outbox):
+        """Validate the shared partition, stable IDs and source binding before I/O."""
+        if not isinstance(partition_key, str) or not _ID.fullmatch(partition_key):
+            raise ProtocolBlocked('COSMOS_BATCH_INPUT_INVALID')
+        if not isinstance(document, dict) or not isinstance(outbox, dict):
+            raise ProtocolBlocked('COSMOS_BATCH_INPUT_INVALID')
+        for record in (document, outbox):
+            if not isinstance(record.get('id'), str) or not _ID.fullmatch(record['id']):
+                raise ProtocolBlocked('COSMOS_BATCH_INPUT_INVALID')
+            if record.get('partitionKey') != partition_key:
+                raise ProtocolBlocked('PARTITION_KEY_MISMATCH')
+            if not isinstance(record.get('contentSha256'), str) or not _SHA.fullmatch(record['contentSha256']):
+                raise ProtocolBlocked('COSMOS_CONTENT_BINDING_INVALID')
+        if document['id'] == outbox['id'] or outbox.get('documentId') != document['id']:
+            raise ProtocolBlocked('COSMOS_OUTBOX_REFERENCE_INVALID')
+        if document['contentSha256'] != outbox['contentSha256']:
+            raise ProtocolBlocked('COSMOS_CONTENT_BINDING_INVALID')
+        if document.get('recordType') != 'Document' or outbox.get('recordType') != 'Outbox':
+            raise ProtocolBlocked('COSMOS_BATCH_RECORD_TYPE_INVALID')
+        if (document.get('status') != 'PENDING_SCAN' or
+                outbox.get('status') != 'PENDING_DISPATCH' or
+                outbox.get('eventType') != 'SCAN_REQUESTED'):
+            raise ProtocolBlocked('COSMOS_BATCH_UNSAFE_INITIAL_STATE')
+
+    @staticmethod
+    def _assert_batch_committed(response_body):
+        # Batch HTTP 200 or 207 is not enough: success is per operation.
+        obj = _strict_json(response_body, maximum=1000000)
+        if (not isinstance(obj, list) or len(obj) != 2 or
+                not all(isinstance(item, dict) and type(item.get('statusCode')) is int
+                        and item['statusCode'] == 201 for item in obj)):
+            raise ProtocolBlocked('COSMOS_BATCH_NOT_CONFIRMED')
+
+    def atomic_document_outbox(self, *, partition_key=None, document=None, outbox=None):
+        """One Cosmos NoSQL REST transactional batch; never two separate writes.
+
+        Both entries use Create, not Upsert: replay conflicts are surfaced instead
+        of overwriting a document or creating another dispatch event. On an
+        ambiguous network outcome, explicitly reconcile via confirm_document_outbox.
+        This adapter is not wired to the local product or live Azure environment.
+        """
+        self._document_outbox_inputs(partition_key, document, outbox)
+        data = _json_bytes([
+            {'operationType': 'Create', 'resourceBody': document},
+            {'operationType': 'Create', 'resourceBody': outbox},
+        ], maximum=128000)
+        headers = self._headers(partition_key)
+        headers.update({'Content-Type': 'application/json', 'Accept': 'application/json',
+                        'x-ms-cosmos-is-batch-request': 'True',
+                        'x-ms-cosmos-batch-atomic': 'True'})
+        response = self.rest.call('cosmos', self.host, 'POST', self.path,
+                                  headers=headers, body=data)
+        self._assert_batch_committed(response.body)
+        return {'state': 'COMMITTED_CONFIRMED_OFFLINE_PROTOCOL',
+                'document_id': document['id'], 'outbox_id': outbox['id'],
+                'content_sha256': document['contentSha256']}
+
+    def confirm_document_outbox(self, *, partition_key=None, document=None, outbox=None):
+        """Read-only reconciliation after unknown write outcome; never reissues POST.
+
+        This is NOT an authorization decision or proof of a malware scan.
+        The fixed stable IDs and content hash bind the pair; a missing or partial
+        pair, changed partition, wrong event type, or unexpected state fails closed.
+        """
+        self._document_outbox_inputs(partition_key, document, outbox)
+        found = []
+        for record in (document, outbox):
+            response = self.get_metadata(partition_key=partition_key, doc_id=record['id'])
+            obj = _strict_json(response.body)
+            if (not isinstance(obj, dict) or obj.get('id') != record['id'] or
+                    obj.get('partitionKey') != partition_key or
+                    obj.get('recordType') != record['recordType'] or
+                    obj.get('contentSha256') != record['contentSha256']):
+                raise ProtocolBlocked('COSMOS_RECONCILIATION_MISMATCH')
+            found.append(obj)
+        if found[1].get('documentId') != document['id'] or found[1].get('eventType') != 'SCAN_REQUESTED':
+            raise ProtocolBlocked('COSMOS_RECONCILIATION_MISMATCH')
+        if found[0].get('status') not in ('PENDING_SCAN', 'SCAN_APPROVED', 'SCAN_REJECTED'):
+            raise ProtocolBlocked('COSMOS_RECONCILIATION_STATE_INVALID')
+        if found[1].get('status') not in ('PENDING_DISPATCH', 'DISPATCHED'):
+            raise ProtocolBlocked('COSMOS_RECONCILIATION_STATE_INVALID')
+        return {'state': 'BOTH_RECORDS_PRESENT_OFFLINE_PROTOCOL',
+                'document_id': document['id'], 'outbox_id': outbox['id'],
+                'content_sha256': document['contentSha256']}
 
 
 class ServiceBusRest:
@@ -314,9 +397,9 @@ APPROVED_LOCAL_POLICY = {
 
 def azure_readiness():
     return {
-        'source': 'T116_REST_ADAPTERS_NOT_CONNECTED', 'azure_live_calls': 'NOT_EXECUTED',
+        'source': 'T127_BATCH_ADAPTER_NOT_CONNECTED', 'azure_live_calls': 'NOT_EXECUTED',
         'real_entra_end_user_auth': 'NOT_IMPLEMENTED',
-        'cosmos_atomic_document_outbox': 'NOT_IMPLEMENTED',
+        'cosmos_atomic_document_outbox': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
         'defender_verified_clean': 'NOT_IMPLEMENTED',
         'search_acl': 'MUST_RECHECK_CANONICAL_COSMOS_POLICY',
         'signed_st': '0/20', 'release': 'NO_GO',

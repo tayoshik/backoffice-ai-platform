@@ -77,9 +77,9 @@ class AzureRestContracts(unittest.TestCase):
         c=a.CosmosRest(self.rest,'database1','backoffice','document-outbox')
         c.replace_if_match(partition_key='dept001',document={'id':'doc001','partitionKey':'dept001'},etag='"v1"')
         self.assertEqual(self.rec.calls[-1][2]['If-Match'],'"v1"')
-    def test_15_atomic_outbox_must_not_fallback(self):
+    def test_15_atomic_outbox_missing_inputs_fails_closed(self):
         c=a.CosmosRest(self.rest,'database1','backoffice','document-outbox')
-        self.blocked('COSMOS_ATOMIC_BATCH_NOT_IMPLEMENTED',c.atomic_document_outbox)
+        self.blocked('COSMOS_BATCH_INPUT_INVALID',c.atomic_document_outbox)
     def test_16_sb_send_idempotent_broker_id(self):
         sb=a.ServiceBusRest(self.rest,'jobsnamespace','document-jobs')
         sb.send('job001',{'id':'doc001'})

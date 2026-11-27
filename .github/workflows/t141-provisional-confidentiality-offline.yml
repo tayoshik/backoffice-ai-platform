@@ -1,0 +1,78 @@
+name: T141 provisional confidentiality and ABAC (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/provisional_classification.py'
+      - 'product/tests/test_t141_provisional_classification.py'
+      - 'product/boai/core.py'
+      - 'docs/T141_PROVISIONAL_CLASSIFICATION_ABAC_OFFLINE.md'
+      - '.github/workflows/t141-provisional-confidentiality-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/provisional_classification.py'
+      - 'product/tests/test_t141_provisional_classification.py'
+      - 'product/boai/core.py'
+      - 'docs/T141_PROVISIONAL_CLASSIFICATION_ABAC_OFFLINE.md'
+      - '.github/workflows/t141-provisional-confidentiality-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline-abac-draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify frozen T118 local core and actor token source
+        run: |
+          test "$(git hash-object product/boai/core.py)" = 'd7cf02148b9efd3ba8df2874300fa5f7666efc12'
+          test "$(git hash-object product/boai/auth.py)" = '2ed5ab56aea2882bcfb59b09d0371c086cd90b8a'
+      - name: Compile synthetic policy and tests
+        run: python3 -m py_compile product/boai/provisional_classification.py product/tests/test_t141_provisional_classification.py
+      - name: Exercise T141 policy matrix (no Azure, no effects)
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t141_provisional_classification.py' -q
+      - name: Check actual T118 roster and lack of approved classification schema
+        run: |
+          cd product
+          python3 - <<'PY'
+          from boai import core
+          from boai.provisional_classification import DEPARTMENTS, ROLES, audit_t118_schema
+          assert tuple(core.DEPARTMENTS) == DEPARTMENTS
+          assert tuple(core.ROLES) == ROLES
+          db = core.connect(':memory:')
+          core.initialize(db)
+          rows = db.execute('SELECT id, department, role FROM actors ORDER BY id').fetchall()
+          assert len(rows) == 42
+          for row in rows:
+              index = int(row['id'][4:])
+              assert row['department'] == (index-1)//3+1
+              assert row['role'] == ROLES[(index-1)%3]
+          columns = tuple(x['name'] for x in db.execute('PRAGMA table_info(documents)'))
+          result = audit_t118_schema(columns)
+          assert result['state'] == 'HOLD_T118_CLASSIFICATION_NOT_INTEGRATED', result
+          assert result['authorization_granted'] is False
+          db.close()
+          print('T141_T118_SCHEMA_GAP_AND_ROSTER_VERIFIED_OFFLINE=PASS')
+          PY
+      - name: Product-wide offline regression
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: Verify release remains NO_GO
+        run: |
+          cd product
+          python3 - <<'PY'
+          from boai import core
+          from boai.provisional_classification import actor_slot, Actor, Document, DecisionContext, decide
+          assert core.readiness()['release'] == 'NO_GO' and core.readiness()['formal_st'] == '0/20'
+          who = Actor('ACT-03',1,'DEPARTMENT_MANAGER')
+          doc = Document('DOC-doc001',1,'ACT-02','T141_DRAFT_INTERNAL')
+          r = decide(who,doc,'VIEW_METADATA',context=DecisionContext())
+          assert r['state'] == 'POLICY_MATCH_DRAFT_ONLY'
+          assert r['authorization_granted'] is False
+          assert r['document_release_authorized'] is False
+          assert r['document_state'] == 'PENDING_SCAN'
+          assert r['release'] == 'NO_GO'
+          print('T141_DRAFT_MATCH_IS_NEVER_REAL_AUTHORIZATION=PASS')
+          PY

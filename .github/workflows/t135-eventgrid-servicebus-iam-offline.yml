@@ -1,0 +1,53 @@
+name: T135 Event Grid Service Bus IAM route (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/event_route_audit.py'
+      - 'product/tests/test_t135_event_route_audit.py'
+      - 'docs/T135_EVENT_ROUTE_IAM_OFFLINE.md'
+      - '.github/workflows/t135-eventgrid-servicebus-iam-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/event_route_audit.py'
+      - 'product/tests/test_t135_event_route_audit.py'
+      - 'docs/T135_EVENT_ROUTE_IAM_OFFLINE.md'
+      - '.github/workflows/t135-eventgrid-servicebus-iam-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline-route-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify inherited Terraform source is unchanged
+        run: |
+          test "$(git hash-object infra/terraform/workload/scan_events.tf)" = 'd3e2dd13ee1b55e7e142e85d6519942f7bbc9f14'
+          test "$(git hash-object infra/terraform/workload/data_services.tf)" = 'db7b836f011d95f0f3a31e3c622c7a1e88bcb57f'
+          test "$(git hash-object infra/terraform/workload/identities.tf)" = '3120b784762f18571111491775404753474ff388'
+          test "$(git hash-object infra/terraform/workload/rbac.tf)" = 'f5d2e6d176c315fba04e392b3eca8da3a75b92ca'
+      - name: Compile T135 Python stdlib source
+        run: python3 -m py_compile product/boai/event_route_audit.py product/tests/test_t135_event_route_audit.py
+      - name: Synthetic Event Grid publisher and Service Bus identity review
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t135_event_route_audit.py' -v
+      - name: Full offline product regressions
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: Strict no-release gate
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai.event_route_audit import _hold
+          from boai.azure_rest import azure_readiness
+          s = _hold('STATIC_ROUTE_CONSISTENT_UNATTESTED', 'fixture')
+          assert s['publisher_attested'] is False
+          assert s['document_release_authorized'] is False
+          assert s['defender_verified_clean'] is False
+          assert s['azure_environment_verified'] is False
+          assert s['document_state'] == 'PENDING_SCAN'
+          r = azure_readiness()
+          assert r['release'] == 'NO_GO' and r['signed_st'] == '0/20'
+          print('T135_STATIC_IAM_IS_NOT_DEFENDER_ATTESTATION_NO_GO=PASS')
+          PY

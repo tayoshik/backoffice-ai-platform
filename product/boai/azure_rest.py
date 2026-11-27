@@ -415,12 +415,13 @@ APPROVED_LOCAL_POLICY = {
 
 def azure_readiness():
     return {
-        'source': 'T130_BLOB_COSMOS_OUTBOX_DISPATCH_OFFLINE_NOT_CONNECTED', 'azure_live_calls': 'NOT_EXECUTED',
+        'source': 'T131_DEFENDER_SCAN_RESULT_CANDIDATE_OFFLINE_NOT_CONNECTED', 'azure_live_calls': 'NOT_EXECUTED',
         'real_entra_end_user_auth': 'NOT_IMPLEMENTED',
         'cosmos_atomic_document_outbox': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
         'blob_block_resume_readback': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
         'blob_cosmos_recovery_saga': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
         'servicebus_outbox_dispatch': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
+        'defender_scan_evidence_inbox': 'OFFLINE_CANDIDATE_ONLY_NOT_CONNECTED',
         'defender_verified_clean': 'NOT_IMPLEMENTED',
         'search_acl': 'MUST_RECHECK_CANONICAL_COSMOS_POLICY',
         'signed_st': '0/20', 'release': 'NO_GO',

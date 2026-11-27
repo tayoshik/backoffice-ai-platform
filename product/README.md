@@ -164,3 +164,19 @@ made and this protocol is **not connected** to the T118 Web/API/Worker product.
 Run `python3 -m unittest discover -s tests -q` from `product`; see
 `docs/T130_OUTBOX_SERVICEBUS_DISPATCH_OFFLINE.md`. Formal ST 0/20,
 release NO-GO.
+
+### T131 — Defender scan-result candidate receipt, no malware clearance
+
+`boai/scan_results.py` receives synthetic `Microsoft.Security.MalwareScanningResult`
+evidence from the Terraform-provisioned `scan-results` Service Bus queue via
+Peek-Lock (HTTP 201) and journals one candidate before a single Complete
+(HTTP 200). It rechecks the T130 dispatched case, T129 Blob SHA-256, Cosmos
+identity and the observed Blob ETag; malformed, duplicate and inconsistent
+claims are left for manual review. A matching `No threats found` claim is **not
+publisher authentication** and never changes `PENDING_SCAN` or releases a
+Blob. A lost Complete acknowledgement is not automatically retried.
+
+65 new no-network tests, total offline suite 448. This single-host protocol
+reference is not connected to T118 Web/API/Worker or real Azure. See
+`docs/T131_DEFENDER_SCAN_RESULT_INBOX_OFFLINE.md`. Formal ST 0/20;
+release NO-GO.

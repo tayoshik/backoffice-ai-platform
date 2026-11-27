@@ -1,0 +1,46 @@
+name: T131 Defender scan-result candidate inbox (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/scan_results.py'
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t131_scan_results.py'
+      - 'product/README.md'
+      - 'docs/T131_DEFENDER_SCAN_RESULT_INBOX_OFFLINE.md'
+      - '.github/workflows/t131-defender-scan-inbox-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/scan_results.py'
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t131_scan_results.py'
+      - 'product/README.md'
+      - 'docs/T131_DEFENDER_SCAN_RESULT_INBOX_OFFLINE.md'
+      - '.github/workflows/t131-defender-scan-inbox-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline-defender-scan-inbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python syntax
+        run: python3 -m py_compile product/boai/scan_results.py product/boai/azure_rest.py product/tests/test_t131_scan_results.py
+      - name: Synthetic peek-lock and fail-closed candidate verification
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t131_scan_results.py' -v
+      - name: Full product regression (offline)
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: No Azure attestation and no release upgrade
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai.azure_rest import azure_readiness
+          s=azure_readiness()
+          assert s['defender_scan_evidence_inbox']=='OFFLINE_CANDIDATE_ONLY_NOT_CONNECTED'
+          assert s['defender_verified_clean']=='NOT_IMPLEMENTED'
+          assert s['signed_st']=='0/20' and s['release']=='NO_GO'
+          print('T131_FAIL_CLOSED_NO_GO=PASS')
+          PY

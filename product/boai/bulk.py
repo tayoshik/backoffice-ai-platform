@@ -225,14 +225,19 @@ def claim_item(db, *, now=None,lease_seconds=30):
     now=time.time() if now is None else now
     with core.transaction(db):
         # One item per transaction keeps memory bounded and batch imports restartable.
+        # Terminal due rows are retired in this transaction before selecting
+        # the next eligible item, avoiding starvation behind an exhausted head.
+        db.execute("""UPDATE batch_items SET state='FAILED',content=NULL,
+           error_code='ATTEMPT_LIMIT',lease_token=NULL,lease_until=0,updated_at=?
+           WHERE attempts>=? AND ((state='QUEUED' AND next_attempt_at<=?)
+              OR (state='LEASED' AND lease_until<=?))""",
+           (now,MAX_IMPORT_ATTEMPTS,now,now))
         row=db.execute("""SELECT * FROM batch_items WHERE
-           (state='QUEUED' AND next_attempt_at<=?) OR (state='LEASED' AND lease_until<=?)
-           ORDER BY created_at LIMIT 1""",(now,now)).fetchone()
+           ((state='QUEUED' AND next_attempt_at<=?) OR
+            (state='LEASED' AND lease_until<=?))
+           AND attempts < ? ORDER BY created_at LIMIT 1""",
+           (now,now,MAX_IMPORT_ATTEMPTS)).fetchone()
         if row is None: return None
-        if row['attempts']>=MAX_IMPORT_ATTEMPTS:
-            db.execute("UPDATE batch_items SET state='FAILED',content=NULL,error_code='ATTEMPT_LIMIT',updated_at=? WHERE id=?",
-                       (now,row['id']))
-            return None
         token=secrets.token_hex(24)
         db.execute("""UPDATE batch_items SET state='LEASED', attempts=attempts+1,
            lease_token=?,lease_until=?,updated_at=? WHERE id=?""",(token,now+lease_seconds,now,row['id']))
@@ -282,7 +287,8 @@ def fail_item(db, claim, *, now=None):
     now=time.time() if now is None else now
     with core.transaction(db):
         row=db.execute("SELECT * FROM batch_items WHERE id=?",(claim['id'],)).fetchone()
-        if row is None or row['state']!='LEASED' or not hmac.compare_digest(row['lease_token'] or '',claim['lease_token']):
+        if (row is None or row['state']!='LEASED' or row['lease_until']<=now
+            or not hmac.compare_digest(row['lease_token'] or '',claim['lease_token'])):
             return 'STALE_LEASE_REJECTED'
         if row['attempts']>=MAX_IMPORT_ATTEMPTS:
             status='FAILED';delay=0

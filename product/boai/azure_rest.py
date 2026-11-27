@@ -77,12 +77,12 @@ def _header(headers, name):
     return next((v for k,v in headers.items() if k.lower() == name.lower()), None)
 
 
-def _response_valid(r):
+def _response_valid(r, *, allow_missing=False):
     if not isinstance(r, Response) or type(r.status) is not int or not isinstance(r.headers, dict) or not isinstance(r.body, bytes):
         raise ProtocolBlocked('INVALID_TRANSPORT_RESPONSE')
     if len(r.body) > 1_000_000:
         raise ProtocolBlocked('RESPONSE_SIZE_INVALID')
-    if not 200 <= r.status < 300:
+    if not 200 <= r.status < 300 and not (allow_missing and r.status == 404):
         raise ProtocolBlocked('REMOTE_HTTP_REJECTED')
     return r
 
@@ -169,7 +169,7 @@ class AzureRest:
         self.identity = identity
         self.transport = transport or UrlLibTransport()
 
-    def call(self, service, host, method, path, *, headers=None, body=None):
+    def call(self, service, host, method, path, *, headers=None, body=None, allow_missing=False):
         suffix = _HOST_SUFFIX.get(service)
         if not suffix or not isinstance(host, str) or not host.endswith(suffix):
             raise ProtocolBlocked('UNAPPROVED_AZURE_HOST')
@@ -181,6 +181,8 @@ class AzureRest:
             raise ProtocolBlocked('UNSAFE_REST_PATH')
         if method not in ('GET', 'POST', 'PUT', 'DELETE'):
             raise ProtocolBlocked('UNSUPPORTED_METHOD')
+        if type(allow_missing) is not bool or (allow_missing and method != 'GET'):
+            raise ProtocolBlocked('MISSING_STATUS_OVERRIDE_DENIED')
         if body is not None and (not isinstance(body, bytes) or len(body) > 128_000):
             raise ProtocolBlocked('PAYLOAD_TOO_LARGE')
         h = dict(headers or {})
@@ -188,7 +190,7 @@ class AzureRest:
             raise ProtocolBlocked('AUTH_HEADER_OVERRIDE_DENIED')
         tok = self.identity.token(service)
         h['Authorization'] = quote('type=aad&ver=1.0&sig='+tok,safe='') if service == 'cosmos' else 'Bearer '+tok
-        return _response_valid(self.transport(method, f'https://{host}{path}', h, body))
+        return _response_valid(self.transport(method, f'https://{host}{path}', h, body), allow_missing=allow_missing)
 
 
 def _name(s):
@@ -234,6 +236,22 @@ class CosmosRest:
 
     def get_metadata(self, *, partition_key: str, doc_id: str):
         return self.rest.call('cosmos',self.host,'GET',self.path+'/'+_name(doc_id),headers=self._headers(partition_key))
+
+    def get_optional_metadata(self, *, partition_key: str, doc_id: str):
+        """Read a fixed-ID item; 404 means NOT VISIBLE on this single read.
+
+        Unlike get_metadata, missing is an explicit observation only; callers
+        must never infer rollback or permission to recreate/delete from 404.
+        """
+        h = self._headers(partition_key)
+        r = self.rest.call('cosmos', self.host, 'GET', self.path+'/'+_name(doc_id),
+                           headers=h, allow_missing=True)
+        if r.status == 404:
+            return None
+        obj = _strict_json(r.body)
+        if not isinstance(obj, dict) or obj.get('id') != doc_id or obj.get('partitionKey') != partition_key:
+            raise ProtocolBlocked('COSMOS_OPTIONAL_READ_MISMATCH')
+        return obj
 
     def replace_if_match(self, *, partition_key: str, document: dict, etag: str):
         if not _ETAG.fullmatch(etag) or not isinstance(document,dict) or document.get('partitionKey') != partition_key or not isinstance(document.get('id'),str):
@@ -397,10 +415,11 @@ APPROVED_LOCAL_POLICY = {
 
 def azure_readiness():
     return {
-        'source': 'T127_BATCH_ADAPTER_NOT_CONNECTED', 'azure_live_calls': 'NOT_EXECUTED',
+        'source': 'T129_BLOB_COSMOS_SAGA_OFFLINE_NOT_CONNECTED', 'azure_live_calls': 'NOT_EXECUTED',
         'real_entra_end_user_auth': 'NOT_IMPLEMENTED',
         'cosmos_atomic_document_outbox': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
         'blob_block_resume_readback': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
+        'blob_cosmos_recovery_saga': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
         'defender_verified_clean': 'NOT_IMPLEMENTED',
         'search_acl': 'MUST_RECHECK_CANONICAL_COSMOS_POLICY',
         'signed_st': '0/20', 'release': 'NO_GO',

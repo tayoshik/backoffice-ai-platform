@@ -1,0 +1,41 @@
+name: T129 Blob-Cosmos durable recovery saga (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/intake_saga.py'
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t129_intake_saga.py'
+      - 'docs/T129_BLOB_COSMOS_RECOVERY_SAGA.md'
+      - '.github/workflows/t129-blob-cosmos-saga-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/intake_saga.py'
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t129_intake_saga.py'
+      - 'docs/T129_BLOB_COSMOS_RECOVERY_SAGA.md'
+      - '.github/workflows/t129-blob-cosmos-saga-offline.yml'
+permissions:
+  contents: read
+jobs:
+  no-azure-saga:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile T129 protocol modules
+        run: python3 -m py_compile product/boai/intake_saga.py product/boai/azure_rest.py product/boai/blob_blocks.py
+      - name: Run T129 fault injection and all previous regression tests
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t129_intake_saga.py' -v
+          python3 -m unittest discover -s tests -q
+      - name: Release remains blocked
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai.azure_rest import azure_readiness
+          assert azure_readiness()['blob_cosmos_recovery_saga'] == 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED'
+          assert azure_readiness()['azure_live_calls'] == 'NOT_EXECUTED'
+          assert azure_readiness()['signed_st'] == '0/20'
+          assert azure_readiness()['release'] == 'NO_GO'
+          print('T129_RELEASE_NO_GO=PASS')
+          PY

@@ -132,3 +132,15 @@ read-only reconciliation, never overwrites an existing blob.
 See `docs/T128_BLOB_BLOCK_UPLOAD_OFFLINE.md`. T128 adds 57 synthetic tests; the
 local suite has 261 tests and does not prove real Azure interoperability.
 Formal ST 0/20, release NO-GO.
+
+### T129 — Offline Blob+Cosmos recovery saga
+
+`boai/intake_saga.py` uses a durable local SQLite journal and fail-closed
+read-only reconciliation to chain T128 Blob content verification with T127
+same-partition Document+Outbox creation. A Cosmos send intent is recorded
+**before** its POST; after an unknown outcome a second POST is prohibited.
+`inspect()` only reports possible Blob-only orphans for manual review; it never
+deletes data. This is NOT connected to the local Web/API/Worker, real Azure,
+Defender or Service Bus. Run `python3 -m unittest discover -s tests -q`
+locally. See `docs/T129_BLOB_COSMOS_RECOVERY_SAGA.md`. Formal ST 0/20;
+release NO-GO.

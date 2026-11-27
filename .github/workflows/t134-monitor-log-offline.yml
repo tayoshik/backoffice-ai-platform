@@ -1,0 +1,48 @@
+name: T134 Azure Monitor audit query contract (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/monitor_log_adapter.py'
+      - 'product/tests/test_t134_monitor_log_adapter.py'
+      - 'product/boai/defender_origin_gate.py'
+      - 'docs/T134_MONITOR_LOG_QUERY_OFFLINE.md'
+      - '.github/workflows/t134-monitor-log-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/monitor_log_adapter.py'
+      - 'product/tests/test_t134_monitor_log_adapter.py'
+      - 'product/boai/defender_origin_gate.py'
+      - 'docs/T134_MONITOR_LOG_QUERY_OFFLINE.md'
+      - '.github/workflows/t134-monitor-log-offline.yml'
+permissions:
+  contents: read
+jobs:
+  audit-query-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: T134 compile stdlib modules
+        run: python3 -m py_compile product/boai/monitor_log_adapter.py product/tests/test_t134_monitor_log_adapter.py
+      - name: T134 offline audit query and fail-closed contract
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t134_monitor_log_adapter.py' -v
+      - name: Whole product offline regression
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: No real attestation or release
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai.monitor_log_adapter import _hold
+          result = _hold('HOLD_MONITOR_RESPONSE', 'fixture')
+          assert result['publisher_attested'] is False
+          assert result['defender_verified_clean'] is False
+          assert result['document_release_authorized'] is False
+          assert result['document_state'] == 'PENDING_SCAN'
+          from boai.azure_rest import azure_readiness
+          status = azure_readiness()
+          assert status['release'] == 'NO_GO' and status['signed_st'] == '0/20'
+          print('T134_OFFLINE_NOT_ATTESTED_NO_RELEASE=PASS')
+          PY

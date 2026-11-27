@@ -1,0 +1,46 @@
+name: T130 Cosmos Outbox to Service Bus dispatch (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/outbox_dispatch.py'
+      - 'product/boai/intake_saga.py'
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t130_outbox_dispatch.py'
+      - 'docs/T130_OUTBOX_SERVICEBUS_DISPATCH_OFFLINE.md'
+      - '.github/workflows/t130-outbox-servicebus-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/outbox_dispatch.py'
+      - 'product/boai/intake_saga.py'
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t130_outbox_dispatch.py'
+      - 'docs/T130_OUTBOX_SERVICEBUS_DISPATCH_OFFLINE.md'
+      - '.github/workflows/t130-outbox-servicebus-offline.yml'
+permissions:
+  contents: read
+jobs:
+  no-azure-broker-dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Strict stdlib syntax
+        run: python3 -m py_compile product/boai/outbox_dispatch.py product/boai/intake_saga.py product/boai/azure_rest.py product/tests/test_t130_outbox_dispatch.py
+      - name: T130 fault-injection contract
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t130_outbox_dispatch.py' -v
+      - name: Cumulative local regression suite
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: Azure readiness must remain NO-GO
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai.azure_rest import azure_readiness
+          r=azure_readiness()
+          assert r['servicebus_outbox_dispatch']=='OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED'
+          assert r['blob_cosmos_recovery_saga']=='OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED'
+          assert r['signed_st']=='0/20' and r['release']=='NO_GO'
+          print('T130_OFFLINE_ONLY_NO_GO=PASS')
+          PY

@@ -187,6 +187,22 @@ class DurableIntakeSaga:
             raise ProtocolBlocked('SAGA_STATE_CHANGED')
         db.commit()
 
+    def verified_binding(self, case_id):
+        """Recheck the complete durable source and both remote identities.
+
+        Calling code may build a dispatch intent only after T129 has finished.
+        This is not proof of malware clearance, message delivery, or real Azure.
+        """
+        with self._locked(), self._db() as db:
+            binding, state, _ = self._row(db, case_id)
+            if state != 'COMMITTED_VERIFIED':
+                raise ProtocolBlocked('SAGA_NOT_VERIFIED_FOR_DISPATCH')
+            _case_binding(self.blob, binding['plan'], binding['partition_key'],
+                          binding['document'], binding['outbox'])
+            self._blob_verify_readonly(binding)
+            self._cosmos_verify_readonly(binding)
+            return json.loads(_json(binding))
+
     def status(self, case_id):
         with self._db() as db:
             _, state, rev = self._row(db, case_id)

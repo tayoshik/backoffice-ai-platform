@@ -144,3 +144,23 @@ deletes data. This is NOT connected to the local Web/API/Worker, real Azure,
 Defender or Service Bus. Run `python3 -m unittest discover -s tests -q`
 locally. See `docs/T129_BLOB_COSMOS_RECOVERY_SAGA.md`. Formal ST 0/20;
 release NO-GO.
+
+
+### T130 — fail-closed Cosmos Outbox to Service Bus send (offline only)
+
+`boai/outbox_dispatch.py` requires a fully reverified T129 durable intake case
+before registering a single `SCAN_REQUESTED` outbox send intent. It persists a
+`SEND_INTENT` before calling `ServiceBusRest.send` with a stable MessageId (the
+Outbox record ID). A 201 broker response permits a separately journaled,
+ETag-conditional Cosmos update to `DISPATCHED`; a lost response freezes
+mutations until an explicit supervised reconciliation. `DISPATCHED` indicates
+only a verified broker send acknowledgment and Cosmos marker; it does not
+mean message consumption, Defender malware clearance, or document release.
+
+The local SQLite journal is single-host only. The passive DLQ and scan-result
+triage classifies *untrusted observations* for manual review; it cannot read or
+re-drive the Service Bus DLQ and never attests a clean scan. No Azure call was
+made and this protocol is **not connected** to the T118 Web/API/Worker product.
+Run `python3 -m unittest discover -s tests -q` from `product`; see
+`docs/T130_OUTBOX_SERVICEBUS_DISPATCH_OFFLINE.md`. Formal ST 0/20,
+release NO-GO.

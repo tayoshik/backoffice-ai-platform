@@ -67,7 +67,7 @@ class CatalogTests(unittest.TestCase):
         raw=MARKER+b'something\x00';r=simulate_variant(Variant(1,'YEAR_1',256),raw,expected_sha256=hashlib.sha256(raw).hexdigest())
         self.assertEqual(r['state'],'HOLD_UNTRUSTED_TEXT');ensure_hold(self,r)
     def test_unicode_character_count(self):
-        raw=MARKER+('日本語の架空の文書です。\n'*1000).encode();sha=hashlib.sha256(raw).hexdigest()
+        raw=MARKER+('\u65e5\u672c\u8a9e\u306e\u67b6\u7a7a\u306e\u6587\u66f8\u3067\u3059\u3002\n'*1000).encode();sha=hashlib.sha256(raw).hexdigest()
         for target in (256,5120):
             r=simulate_variant(Variant(1,'YEAR_1',target),raw,expected_sha256=sha)
             self.assertEqual(r['state'],'SYNTHETIC_EXTRACTIVE_CANDIDATE_HOLD')

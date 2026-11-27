@@ -1,0 +1,50 @@
+name: T138 durable scan replay guard (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/replay_guard.py'
+      - 'product/tests/test_t138_replay_guard.py'
+      - 'product/boai/source_version_gate.py'
+      - 'docs/T138_DURABLE_SCAN_REPLAY_OFFLINE.md'
+      - '.github/workflows/t138-scan-replay-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/replay_guard.py'
+      - 'product/tests/test_t138_replay_guard.py'
+      - 'product/boai/source_version_gate.py'
+      - 'docs/T138_DURABLE_SCAN_REPLAY_OFFLINE.md'
+      - '.github/workflows/t138-scan-replay-offline.yml'
+permissions:
+  contents: read
+jobs:
+  t138-offline-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python stdlib syntax validation
+        run: python3 -m py_compile product/boai/replay_guard.py product/tests/test_t138_replay_guard.py
+      - name: T138 offline negative/fault-injection tests
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t138_replay_guard.py' -v
+      - name: Entire product offline regression
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: No document release or Azure attestation
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai.replay_guard import _result
+          from boai.azure_rest import azure_readiness
+          for state in ('CANDIDATE_RECORDED_UNATTESTED','DUPLICATE_ALREADY_RECORDED_NO_REPROCESS','HOLD_UNCERTAIN_PREPARE_NO_RETRY'):
+              r = _result(state)
+              assert r['document_release_authorized'] is False
+              assert r['publisher_attested'] is False
+              assert r['defender_verified_clean'] is False
+              assert r['automatic_settlement'] is False
+              assert r['document_state'] == 'PENDING_SCAN'
+          status = azure_readiness()
+          assert status['release'] == 'NO_GO' and status['signed_st'] == '0/20'
+          print('T138_OFFLINE_UNATTESTED_REPLAY_NO_RELEASE=PASS')
+          PY

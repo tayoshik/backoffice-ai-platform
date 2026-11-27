@@ -1,0 +1,51 @@
+name: T139 fail-closed business action boundary (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/fail_closed_boundary.py'
+      - 'product/tests/test_t139_fail_closed_boundary.py'
+      - 'docs/T139_FAIL_CLOSED_BUSINESS_BOUNDARY_OFFLINE.md'
+      - '.github/workflows/t139-fail-closed-business-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/fail_closed_boundary.py'
+      - 'product/tests/test_t139_fail_closed_boundary.py'
+      - 'docs/T139_FAIL_CLOSED_BUSINESS_BOUNDARY_OFFLINE.md'
+      - '.github/workflows/t139-fail-closed-business-offline.yml'
+permissions:
+  contents: read
+jobs:
+  fail-closed-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile stdlib-only safety boundary
+        run: python3 -m py_compile product/boai/fail_closed_boundary.py product/tests/test_t139_fail_closed_boundary.py
+      - name: Run 186 deterministic T139 negative and race tests
+        run: |
+          cd product
+          python3 -W error::ResourceWarning -m unittest discover -s tests -p 'test_t139_fail_closed_boundary.py' -v
+      - name: Run full product offline regression
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: Enforce no-release and no-live-Azure boundary
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai.fail_closed_boundary import _hold, BUSINESS_ACTIONS
+          from boai.azure_rest import azure_readiness
+          result=_hold('HOLD_AUTHENTICITY_UNAVAILABLE')
+          for flag in ('publisher_attested', 'defender_verified_clean',
+                       'document_release_authorized', 'search_index_authorized',
+                       'summarization_authorized','business_action_authorized',
+                       'broker_settlement_authorized','automatic_dlq_redrive',
+                       'azure_environment_verified'):
+              assert result[flag] is False
+          assert len(BUSINESS_ACTIONS) == 9
+          assert result['document_state'] == 'PENDING_SCAN'
+          status = azure_readiness()
+          assert status['release'] == 'NO_GO'
+          assert status['signed_st'] == '0/20'
+          print('T139_FAIL_CLOSED_OFFLINE_NO_RELEASE=PASS')
+          PY

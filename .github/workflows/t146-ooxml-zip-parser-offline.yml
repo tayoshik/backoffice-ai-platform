@@ -1,0 +1,37 @@
+name: T146 OOXML ZIP strict format preflight (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/format_parse_gate.py'
+      - 'product/tests/test_t146_format_parse_gate.py'
+      - 'docs/T146_REAL_FORMAT_REVIEW_OFFLINE.md'
+      - '.github/workflows/t146-ooxml-zip-parser-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/format_parse_gate.py'
+      - 'product/tests/test_t146_format_parse_gate.py'
+      - 'docs/T146_REAL_FORMAT_REVIEW_OFFLINE.md'
+      - '.github/workflows/t146-ooxml-zip-parser-offline.yml'
+permissions:
+  contents: read
+jobs:
+  t146-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Strict source parser regression
+        run: |
+          cd product
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_t146_format_parse_gate.py' -v
+      - name: All product stdlib regression
+        run: |
+          cd product
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q
+      - name: Verify offline-only declaration
+        run: |
+          grep -q 'NO_GO' docs/T146_REAL_FORMAT_REVIEW_OFFLINE.md
+          test ! -f .env

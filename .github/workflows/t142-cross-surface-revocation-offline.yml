@@ -1,0 +1,65 @@
+name: T142 cross-surface ACL revocation (offline synthetic)
+on:
+  push:
+    paths:
+      - 'product/boai/cross_surface_guard.py'
+      - 'product/tests/test_t142_cross_surface_guard.py'
+      - 'docs/T142_CROSS_SURFACE_REVOCATION_OFFLINE.md'
+      - '.github/workflows/t142-cross-surface-revocation-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/cross_surface_guard.py'
+      - 'product/tests/test_t142_cross_surface_guard.py'
+      - 'docs/T142_CROSS_SURFACE_REVOCATION_OFFLINE.md'
+      - '.github/workflows/t142-cross-surface-revocation-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline-revocation-simulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin inherited T141 synthetic policy source
+        run: |
+          test "$(git hash-object product/boai/provisional_classification.py)" = '4651e679ea631521381207f2bf7c5a4a94387c45'
+          test "$(git hash-object product/boai/core.py)" = 'd7cf02148b9efd3ba8df2874300fa5f7666efc12'
+          test "$(git hash-object product/boai/auth.py)" = '2ed5ab56aea2882bcfb59b09d0371c086cd90b8a'
+      - name: Compile source
+        run: python3 -m py_compile product/boai/cross_surface_guard.py product/tests/test_t142_cross_surface_guard.py
+      - name: Check existing T118 classification gap and 42 synthetic actors
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai import core
+          from boai.cross_surface_guard import inspect_t118_classification_gap
+          db=core.connect(':memory:')
+          core.initialize(db)
+          assert db.execute('SELECT COUNT(*) FROM actors').fetchone()[0]==42
+          r=inspect_t118_classification_gap(db)
+          assert r['state']=='HOLD_T118_CLASSIFICATION_NOT_INTEGRATED',r
+          assert r['authorization_granted'] is False
+          assert core.readiness()['formal_st']=='0/20'
+          assert core.readiness()['release']=='NO_GO'
+          db.close()
+          print('T142_T118_SCHEMA_GAP_CONFIRMED_NO_GO=PASS')
+          PY
+      - name: New synthetic ACL and revocation matrix
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t142_cross_surface_guard.py' -q
+      - name: Entire stdlib offline product regression
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: Strict no-release invariant
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai.cross_surface_guard import _reply
+          r=_reply('DRAFT_MATCH_DENIED',draft_match=True)
+          assert r['authorization_granted'] is False
+          assert r['document_release_authorized'] is False
+          assert r['business_policy_approved'] is False
+          assert r['t118_enforcement_integrated'] is False
+          assert r['release']=='NO_GO' and r['document_state']=='PENDING_SCAN'
+          print('T142_NO_EFFECT_NO_RELEASE=PASS')
+          PY

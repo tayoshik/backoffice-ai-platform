@@ -7,24 +7,38 @@ from boai import formats
 
 NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 
+
 def fixture(cell, *, shared='Budget', codec=zipfile.ZIP_STORED):
     z=io.BytesIO()
+    ct='http://schemas.openxmlformats.org/package/2006/content-types'
+    pkg='http://schemas.openxmlformats.org/package/2006/relationships'
+    office='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+    types=(f'<Types xmlns="{ct}"><Override PartName="/xl/workbook.xml" '
+           'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>')
+    root=(f'<Relationships xmlns="{pkg}"><Relationship Id="rMain" '
+          f'Type="{office}/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+    workbook=(f'<workbook xmlns="{NS}" xmlns:r="{office}"><sheets>'
+              '<sheet name="Visible" sheetId="1" r:id="rSheet"/></sheets></workbook>')
+    rels=(f'<Relationships xmlns="{pkg}"><Relationship Id="rSheet" '
+          f'Type="{office}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
     sheet=f'<worksheet xmlns="{NS}"><sheetData><row>{cell}</row></sheetData></worksheet>'
     strings=f'<sst xmlns="{NS}"><si><t>{shared}</t></si></sst>'
     with zipfile.ZipFile(z,'w',compression=codec) as out:
         for name,data in [
-            ('[Content_Types].xml','<Types/>'),
-            ('xl/workbook.xml','<workbook/>'),
-            ('xl/sharedStrings.xml',strings),
-            ('xl/worksheets/sheet1.xml',sheet)]:
-            out.writestr(name,data)
+            ('[Content_Types].xml',types),('_rels/.rels',root),
+            ('xl/workbook.xml',workbook),('xl/_rels/workbook.xml.rels',rels),
+            ('xl/sharedStrings.xml',strings),('xl/worksheets/sheet1.xml',sheet)
+        ]: out.writestr(name,data)
     return z.getvalue()
+
 
 class RuntimeFormatTests(unittest.TestCase):
     def expect(self, cell,code):
         with self.assertRaises(formats.FormatError) as err:
             formats.extract_preview('fixture.xlsx',fixture(cell))
-        self.assertEqual(err.exception.code,code)
+        expected={'XLSX_SHARED_STRING_INVALID':'OFFICE_STRICT_HOLD_XLSX_SHARED_INDEX',
+                  'XLSX_CELL_ERROR':'OFFICE_STRICT_HOLD_XLSX_CELL_ERROR'}
+        self.assertEqual(err.exception.code,expected.get(code,code))
     def test_01_negative_shared_index_is_held(self):
         self.expect('<c t="s"><v>-1</v></c>','XLSX_SHARED_STRING_INVALID')
     def test_02_large_shared_index_is_held(self):

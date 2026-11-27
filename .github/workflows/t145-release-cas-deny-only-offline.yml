@@ -1,0 +1,39 @@
+name: T145 release CAS fail-closed (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/publish_cas_gate.py'
+      - 'product/tests/test_t145_publish_cas_gate.py'
+      - 'docs/T145_RELEASE_CAS_DENY_ONLY_OFFLINE.md'
+      - '.github/workflows/t145-release-cas-deny-only-offline.yml'
+      - 'product/boai/source_version_gate.py'
+      - 'product/boai/core.py'
+  pull_request:
+    paths:
+      - 'product/boai/publish_cas_gate.py'
+      - 'product/tests/test_t145_publish_cas_gate.py'
+      - 'docs/T145_RELEASE_CAS_DENY_ONLY_OFFLINE.md'
+      - '.github/workflows/t145-release-cas-deny-only-offline.yml'
+permissions:
+  contents: read
+jobs:
+  t145-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: T145 101 synthetic and real-source cases
+        run: |
+          cd product
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_t145_publish_cas_gate.py' -v
+      - name: Full stdlib regression (offline)
+        run: |
+          cd product
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q
+      - name: Verify no live rollout
+        run: |
+          grep -q 'NO_GO' docs/T145_RELEASE_CAS_DENY_ONLY_OFFLINE.md
+          test ! -f .env

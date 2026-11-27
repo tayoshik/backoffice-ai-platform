@@ -59,6 +59,8 @@ def _check_zipinfo(info):
         raise FormatError('ZIP_SPECIAL_FILE_REJECTED')
     if info.flag_bits & 0x1:
         raise FormatError('ZIP_ENCRYPTED_NOT_SUPPORTED')
+    if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        raise FormatError('ZIP_UNSUPPORTED_COMPRESSION')
     if info.file_size > MAX_DOCUMENT_BYTES:
         raise FormatError('ZIP_MEMBER_TOO_LARGE')
     if info.file_size and (info.compress_size == 0 or info.file_size > MAX_COMPRESSION_RATIO * max(1, info.compress_size)):
@@ -209,13 +211,22 @@ def extract_preview(filename, data):
                 for name in sorted(sheets)[:32]:
                     root=_xml(_bounded_read(archive,infos[name],MAX_PACKAGE_XML_BYTES))
                     for cell in root.iter(ns+'c'):
+                        # Formula caches are stale/unauthenticated and must never
+                        # be presented as extracted document text.
+                        if cell.find(ns+'f') is not None:
+                            continue
+                        if cell.get('t') == 'e':
+                            raise FormatError('XLSX_CELL_ERROR')
                         v=cell.find(ns+'v')
                         if cell.get('t') == 'inlineStr':
                             value=''.join(t.text or '' for t in cell.iter(ns+'t'))
                         elif v is not None and v.text is not None:
                             if cell.get('t') == 's':
-                                try: value=shared[int(v.text)]
-                                except (ValueError,IndexError): raise FormatError('XLSX_SHARED_STRING_INVALID') from None
+                                try: index=int(v.text)
+                                except ValueError: raise FormatError('XLSX_SHARED_STRING_INVALID') from None
+                                if index < 0 or index >= len(shared):
+                                    raise FormatError('XLSX_SHARED_STRING_INVALID')
+                                value=shared[index]
                             else: value=v.text
                         else: continue
                         parts.append(value)

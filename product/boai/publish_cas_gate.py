@@ -79,6 +79,14 @@ class OfflinePublishCASGate:
 
     def __init__(self, db_path):
         self.path = _path(db_path)
+        # Create the database inode at 0600 before SQLite can write sensitive
+        # metadata; the WSL runner also sets umask 077.
+        if not self.path.exists():
+            try:
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+                os.close(fd)
+            except FileExistsError:
+                pass  # A concurrent initializer must pass _path/_tx checks.
         with self._tx() as db:
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS cases(

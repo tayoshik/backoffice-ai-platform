@@ -1,0 +1,54 @@
+name: T136 Blob Index Tag rights and mutation threat (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/blob_tag_rights_audit.py'
+      - 'product/tests/test_t136_blob_tag_rights_audit.py'
+      - 'docs/T136_BLOB_TAG_WRITE_RIGHTS_OFFLINE.md'
+      - '.github/workflows/t136-blob-tag-rights-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/blob_tag_rights_audit.py'
+      - 'product/tests/test_t136_blob_tag_rights_audit.py'
+      - 'docs/T136_BLOB_TAG_WRITE_RIGHTS_OFFLINE.md'
+      - '.github/workflows/t136-blob-tag-rights-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline-tag-write-risk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Freeze inherited HCL evidence
+        run: |
+          test "$(git hash-object infra/terraform/workload/rbac.tf)" = 'f5d2e6d176c315fba04e392b3eca8da3a75b92ca'
+          test "$(git hash-object infra/terraform/workload/storage_containers.tf)" = '1eea996d6b5a4ceca327740c1be76817cd8c4e98'
+      - name: Check Python source syntax
+        run: python3 -m py_compile product/boai/blob_tag_rights_audit.py product/tests/test_t136_blob_tag_rights_audit.py
+      - name: T136 targeted tag-write rights and attack cases
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t136_blob_tag_rights_audit.py' -v
+      - name: Full product regression (no Azure)
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: Original Terraform quarantine write exposure is never trusted
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from pathlib import Path
+          from boai.blob_tag_rights_audit import audit_quarantine_hcl
+          from boai.azure_rest import azure_readiness
+          hcl=Path('infra/terraform/workload/rbac.tf').read_text(encoding='utf-8')
+          r=audit_quarantine_hcl(hcl)
+          assert r['state']=='HOLD_DESIGN_CONTENT_WRITER', r
+          assert r['publisher_attested'] is False
+          assert r['defender_verified_clean'] is False
+          assert r['document_release_authorized'] is False
+          assert r['etag_proves_tag_integrity'] is False
+          assert r['document_state']=='PENDING_SCAN'
+          s=azure_readiness()
+          assert s['release']=='NO_GO' and s['signed_st']=='0/20'
+          print('T136_TAG_ETAG_UNATTESTED_HCL_CONTENT_WRITE_RISK_NO_GO=PASS')
+          PY

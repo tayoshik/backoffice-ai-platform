@@ -1,0 +1,40 @@
+name: T148 synthetic summary provenance and quality gate (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/summary_variants.py'
+      - 'product/boai/summary_quality_gate.py'
+      - 'product/tests/test_t147_summary_variants.py'
+      - 'product/tests/test_t148_summary_quality_gate.py'
+      - 'docs/T148_SUMMARY_QUALITY_GROUNDING_PRIVACY_OFFLINE.md'
+      - '.github/workflows/t148-summary-grounding-quality-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/summary_variants.py'
+      - 'product/boai/summary_quality_gate.py'
+      - 'product/tests/test_t147_summary_variants.py'
+      - 'product/tests/test_t148_summary_quality_gate.py'
+permissions:
+  contents: read
+jobs:
+  synthetic-quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 84 sources and adversarial synthetic quality tests
+        run: |
+          cd product
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_t147_summary_variants.py' -q
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_t148_summary_quality_gate.py' -q
+      - name: Full local product regression
+        run: |
+          cd product
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q
+      - name: Explicitly block production claims
+        run: |
+          grep -q 'NO_GO' docs/T148_SUMMARY_QUALITY_GROUNDING_PRIVACY_OFFLINE.md
+          grep -q 'NOT_MEASURED' product/boai/summary_quality_gate.py

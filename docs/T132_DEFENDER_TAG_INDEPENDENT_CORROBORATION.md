@@ -28,8 +28,8 @@ The `GET ?comp=tags` reader requires `Microsoft.Storage/storageAccounts/blobServ
 
 ## Verification
 
-- **65 new deterministic tests**, covering successful corroboration without release, non-clean tags, stale/missing tags, forged/mutated tags, ETag races, unknown/malformed broker evidence, request URL restriction, authenticated token audience, XML parser DTD/duplicate limits, journal tamper and restart behavior.
-- Total: **514/514 offline tests PASS** in the local environment.
+- **66 new deterministic tests**, covering successful corroboration without release, non-clean tags, stale/missing tags, forged/mutated tags, ETag races, unknown/malformed broker evidence, request URL restriction, authenticated token audience, XML parser DTD/duplicate limits, journal tamper and restart behavior.
+- Total: **515/515 offline tests PASS** in the local environment.
 - Dedicated CI: `T132 independent Defender Blob scan-tag corroboration (offline only)`.
 - No Azure CLI, credentials, real scanning, Entra SSO, native Azure security alerts, proof of publisher origin, live receiver, real Azure Blob tag read, or actual change of document visibility was tested.
 

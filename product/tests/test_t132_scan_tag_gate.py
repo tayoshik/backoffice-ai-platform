@@ -197,7 +197,7 @@ class TagParserTests(unittest.TestCase):
     def test_053_invalid_xml_denied(self):self.blocked('T132_TAG_XML_MALFORMED',b'<Tags><TagSet>')
     def test_054_dtd_denied(self):self.blocked('T132_TAG_XML_DIRECTIVE',b'<!DOCTYPE foo><Tags><TagSet/></Tags>')
     def test_055_entity_denied(self):self.blocked('T132_TAG_XML_DIRECTIVE',b'<!ENTITY p "x"><Tags><TagSet/></Tags>')
-    def test_056_pi_denied(self):self.blocked('T132_TAG_XML_DIRECTIVE',b'<?xml version="1.0"?><Tags><TagSet/></Tags>')
+    def test_056_pi_denied(self):self.blocked('T132_TAG_XML_DIRECTIVE',b'<?bad test?><Tags><TagSet/></Tags>')
     def test_057_namespace_denied(self):self.blocked('T132_TAG_SCHEMA',b'<Tags xmlns="foo"><TagSet/></Tags>')
     def test_058_wrong_root_denied(self):self.blocked('T132_TAG_SCHEMA',b'<Other><TagSet/></Other>')
     def test_059_wrong_key_layout_denied(self):self.blocked('T132_TAG_SCHEMA',b'<Tags><TagSet><Tag><Value>x</Value><Key>y</Key></Tag></TagSet></Tags>')
@@ -207,5 +207,8 @@ class TagParserTests(unittest.TestCase):
     def test_063_wrong_type_denied(self):self.blocked('T132_TAG_BODY_SIZE','<Tags/>')
     def test_064_nested_values_denied(self):self.blocked('T132_TAG_SCHEMA',b'<Tags><TagSet><Tag><Key>a</Key><Value><X/></Value></Tag></TagSet></Tags>')
     def test_065_duplicate_tag_elements_denied(self):self.blocked('T132_TAG_DUPLICATE_OR_OVERSIZE',b'<Tags><TagSet><Tag><Key>a</Key><Value>1</Value></Tag><Tag><Key>a</Key><Value>2</Value></Tag></TagSet></Tags>')
+
+    def test_066_valid_azure_xml_declaration(self):
+        self.assertEqual(parse_tag_xml(b'<?xml version="1.0" encoding="utf-8"?><Tags><TagSet><Tag><Key>A</Key><Value>B</Value></Tag></TagSet></Tags>'),{'A':'B'})
 
 if __name__=='__main__':unittest.main()

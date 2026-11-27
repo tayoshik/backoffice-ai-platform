@@ -15,6 +15,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 import stat
@@ -38,7 +39,14 @@ def parse_tag_xml(raw: bytes) -> dict:
     """Parse a small, closed XML vocabulary. Never parse DTD or entities."""
     if not isinstance(raw, bytes) or not 1 <= len(raw) <= MAX_TAG_BODY:
         raise ProtocolBlocked('T132_TAG_BODY_SIZE')
-    if b'<!' in raw.upper() or b'<?' in raw:
+    trimmed = raw.lstrip()
+    if trimmed.startswith(b'<?xml'):
+        # Azure commonly prepends a normal XML version/encoding declaration.
+        match = re.match(rb"^<\?xml version=['\"]1\.0['\"](?: encoding=['\"](?:UTF-8|utf-8)['\"])?\?>", trimmed)
+        if not match:
+            raise ProtocolBlocked('T132_TAG_XML_DIRECTIVE')
+        trimmed = trimmed[match.end():]
+    if b'<!' in trimmed.upper() or b'<?' in trimmed:
         raise ProtocolBlocked('T132_TAG_XML_DIRECTIVE')
     try:
         root = ET.fromstring(raw)

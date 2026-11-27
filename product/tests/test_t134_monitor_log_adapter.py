@@ -114,7 +114,7 @@ class MonitorLogAdapterTests(unittest.TestCase):
         self.adapter=OfflineMonitorLogQuery(workspace_id=WS,token_provider=lambda _:'abc\r\nInjected',transport=self.transport)
         self.check('HOLD_MONITOR_TOKEN')
     def test_021_token_with_nonascii_holds(self):
-        self.adapter=OfflineMonitorLogQuery(workspace_id=WS,token_provider=lambda _:'あ',transport=self.transport)
+        self.adapter=OfflineMonitorLogQuery(workspace_id=WS,token_provider=lambda _:'\u3042',transport=self.transport)
         self.check('HOLD_MONITOR_TOKEN')
     def test_022_oversize_token_holds(self):
         self.adapter=OfflineMonitorLogQuery(workspace_id=WS,token_provider=lambda _:'x'*8193,transport=self.transport)

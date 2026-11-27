@@ -1,0 +1,47 @@
+name: T151 T118 runtime strict deny-only and cache epoch (offline)
+on:
+  push:
+    paths:
+      - 'product/boai/t151_runtime_guard.py'
+      - 'product/boai/core.py'
+      - 'product/boai/bulk.py'
+      - 'product/tests/test_t151_*.py'
+      - '.github/workflows/t151-t118-runtime-deny-only-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/t151_runtime_guard.py'
+      - 'product/boai/core.py'
+      - 'product/boai/bulk.py'
+      - 'product/tests/test_t151_*.py'
+      - '.github/workflows/t151-t118-runtime-deny-only-offline.yml'
+permissions:
+  contents: read
+jobs:
+  strict-t118:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: product
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Offline strict mode unit tests and actual core/bulk integration
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          BOAI_T151_SECURITY_MODE: 'LOCAL_DEMO'
+        run: |
+          set -Eeuo pipefail
+          python -m unittest discover -s tests -p 'test_t151_*.py' -q
+          python -m unittest discover -s tests -q
+      - name: Explicit readiness NO_GO
+        run: |
+          set -Eeuo pipefail
+          python - <<'PY'
+          from boai import core
+          r=core.readiness()
+          assert r['release']=='NO_GO' and r['formal_st']=='0/20'
+          assert r['t151_business_authorized'] is False
+          PY

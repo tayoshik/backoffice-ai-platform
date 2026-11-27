@@ -400,6 +400,7 @@ def azure_readiness():
         'source': 'T127_BATCH_ADAPTER_NOT_CONNECTED', 'azure_live_calls': 'NOT_EXECUTED',
         'real_entra_end_user_auth': 'NOT_IMPLEMENTED',
         'cosmos_atomic_document_outbox': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
+        'blob_block_resume_readback': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
         'defender_verified_clean': 'NOT_IMPLEMENTED',
         'search_acl': 'MUST_RECHECK_CANONICAL_COSMOS_POLICY',
         'signed_st': '0/20', 'release': 'NO_GO',

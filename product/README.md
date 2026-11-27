@@ -116,3 +116,19 @@ ambiguous transport, and malformed or partial results as failures requiring expl
 reconciliation (two safe point reads) before further handling. This is an **offline
 adapter only**, not connected to the T118 SQLite product; no Azure call or signed ST
 was executed. For details see `docs/T127_COSMOS_ATOMIC_OUTBOX.md`.
+
+
+## T128: resumable Azure Blob block-upload protocol (offline only)
+
+`boai/blob_blocks.py` provides `create_plan`, `save_plan`, `load_plan` and
+`BlobBlockUpload.resume_upload` for **Python stdlib-only** Azure Blob REST.
+The local Web/API/Worker continues to use SQLite and is NOT connected to Azure.
+The upload uses deterministic stage block IDs, content-addressed SHA-256 per block,
+Content-MD5 for transport, an immutable 0600 manifest and a full-blob readback
+SHA-256 check after Put Block List. The development cap is 64 MiB per file and
+256 KiB per block; 256 blocks maximum. A repeated successful upload performs
+read-only reconciliation, never overwrites an existing blob.
+
+See `docs/T128_BLOB_BLOCK_UPLOAD_OFFLINE.md`. T128 adds 55 synthetic tests; the
+local suite has 259 tests and does not prove real Azure interoperability.
+Formal ST 0/20, release NO-GO.

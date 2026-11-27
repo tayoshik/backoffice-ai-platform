@@ -23,7 +23,7 @@ jobs:
       - name: Pin inherited T141 synthetic policy source
         run: |
           test "$(git hash-object product/boai/provisional_classification.py)" = '4651e679ea631521381207f2bf7c5a4a94387c45'
-          test "$(git hash-object product/boai/core.py)" = 'd7cf02148b9efd3ba8df2874300fa5f7666efc12'
+          test "$(git hash-object product/boai/core.py)" = '121fc2ea9fcc3f3fad14a15f0ea4865ec0ed19fc'
           test "$(git hash-object product/boai/auth.py)" = '2ed5ab56aea2882bcfb59b09d0371c086cd90b8a'
       - name: Compile source
         run: python3 -m py_compile product/boai/cross_surface_guard.py product/tests/test_t142_cross_surface_guard.py

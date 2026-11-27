@@ -1,0 +1,47 @@
+name: T149 synthetic worker quota and retry audit (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/offline_summary_scheduler.py'
+      - 'product/boai/summary_quality_gate.py'
+      - 'product/boai/summary_variants.py'
+      - 'product/boai/provisional_classification.py'
+      - 'product/tests/test_t149_offline_summary_scheduler.py'
+      - '.github/workflows/t149-summary-worker-budgets-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/offline_summary_scheduler.py'
+      - 'product/boai/summary_quality_gate.py'
+      - 'product/boai/summary_variants.py'
+      - 'product/boai/provisional_classification.py'
+      - 'product/tests/test_t149_offline_summary_scheduler.py'
+      - '.github/workflows/t149-summary-worker-budgets-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out pinned PR source
+        uses: actions/checkout@v4
+      - name: Run T149 scheduler tests in network-independent Python stdlib
+        working-directory: product
+        run: |
+          set -Eeuo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 -m unittest discover -s tests -p 'test_t149_offline_summary_scheduler.py' -q
+          python3 -m unittest discover -s tests -p 'test_t147_summary_variants.py' -q
+          python3 -m unittest discover -s tests -p 'test_t148_summary_quality_gate.py' -q
+          python3 -m unittest discover -s tests -q
+      - name: Confirm no production activation
+        working-directory: product
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          from boai import core
+          assert core.readiness()['release']=='NO_GO'
+          assert core.readiness()['formal_st']=='0/20'
+          print('T149_LOCAL_ONLY_NO_GO=PASS')
+          PY

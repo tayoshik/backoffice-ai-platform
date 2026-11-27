@@ -2,7 +2,7 @@
 
 ## Publication target
 
-Existing open **Draft PR #12** (`audit/t118-multiformat-bulk-20261127`) in `tayoshik/backoffice-ai-platform`, appended without overwriting product code, prior PRs, or the Japanese source.
+Existing open **Draft PR #12** (`audit/t118-multiformat-bulk-20261127`) in `tayoshik/backoffice-ai-platform`, appended without overwriting product code or earlier PRs. The Japanese source stays outside this English-only repository.
 
 ## What this deliverable is
 
@@ -12,8 +12,8 @@ The English edition preserves the business meaning and unique identities/inciden
 
 ## Immutable Japanese source
 
-- The complete T125 source is copied into `BackOfficeAI_T125_Japanese_Source.md` with exactly the original bytes and original SHA-256 `4453e71105b711f68d21d1dc4b855c6125b177b4cc5cea04c3f4d9a3dcc2cc1f`.
-- The original source had incomplete fragments in the appendix/provenance and closing editorial afterword; these are preserved as-is, not silently reconstructed or asserted to have been recovered. Their existence does not shorten the earlier 78/42/84 sections.
+- The complete original T125 source remains in the Project Library / conversation files (not in Git, to comply with the repository English-only content gate), verified locally with original SHA-256 `4453e71105b711f68d21d1dc4b855c6125b177b4cc5cea04c3f4d9a3dcc2cc1f`.
+- The external original source had incomplete fragments in the appendix/provenance and closing editorial afterword; these are preserved as-is, not silently reconstructed or asserted to have been recovered. Their existence does not shorten the earlier 78/42/84 sections.
 - English character and word counts are **manuscript length**, not evidence of translated sentence equivalence.
 
 ## Product status and acceptance
@@ -32,9 +32,9 @@ This is a **documentation-only** addition; production Web/API/Worker behavior is
 
 - `BackOfficeAI_T126_English_Use_Case_Narrative.md` — English editorial manuscript.
 - `BackOfficeAI_T126_English_Use_Case_Narrative.html` — static, standalone English reading copy.
-- `BackOfficeAI_T125_Japanese_Source.md` — byte-identical Japanese reference manuscript.
+- Original Japanese reference — outside this English-only repository, pinned to the T125 source SHA-256 in the manifest.
 - `T126_TRANSLATION_PROVENANCE.json` — immutable hashes and inventory.
-- `build_en.py` — stdlib-only deterministic English-edition generator.
+- `build_en.py` — stdlib-only deterministic English-edition generator. Optional `T126_JA_SOURCE=/path/to/T125.md` verifies the external original SHA-256.
 - `verify_t126_usecase.py` — stdlib-only independent inventory, SHA-256, and structure checks.
 
 Rebuild: `python3 docs/use_cases/build_en.py`.

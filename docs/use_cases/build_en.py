@@ -6,9 +6,17 @@ Source file is preserved verbatim and every heading is mapped to a source identi
 from pathlib import Path
 import re, hashlib, json, html, zipfile, sys, collections
 P=Path(__file__).resolve().parent
-SRC=P/'BackOfficeAI_T125_Japanese_Source.md'
-source=SRC.read_text(encoding='utf-8')
-source_sha=hashlib.sha256(SRC.read_bytes()).hexdigest()
+SOURCE_SHA='4453e71105b711f68d21d1dc4b855c6125b177b4cc5cea04c3f4d9a3dcc2cc1f'
+SOURCE_CHARS=278801
+source_sha=SOURCE_SHA
+# The English-only repository does not track the original Japanese text.
+# Optional source verification can be enabled with T126_JA_SOURCE=/path/to/original.
+import os
+source_path=os.getenv('T126_JA_SOURCE')
+if source_path:
+ original=Path(source_path).read_bytes()
+ assert hashlib.sha256(original).hexdigest()==SOURCE_SHA, 'Provided T125 source hash changed'
+ assert len(original.decode('utf-8'))==SOURCE_CHARS, 'Unexpected T125 source length'
 
 # Department, three characters, source document, episode, novice task, registrar task,
 # manager decision, risk, and corrective action. All incidents originate in the T125 story.
@@ -121,8 +129,7 @@ def parse_requirements():
  assert [x[0] for x in rows]==list(range(1,79))
  return rows
 R=[tuple(v.replace("\\'", "'") if isinstance(v,str) else v for v in row) for row in parse_requirements()]
-source_reqs=re.findall(r'^## 第\d{2}話.+?（REQ-(\d{3})）$',source,re.M)
-assert source_reqs==[str(x[0]).zfill(3) for x in R],len(source_reqs)
+assert [x[0] for x in R]==list(range(1,79))
 
 prose=[]
 def add(*chunks):
@@ -142,7 +149,7 @@ def local_status(n):
 
 heading(1,'BackOffice AI Document Management and Summarization — English Narrative Use Cases (T126)')
 para('*A traceable English editorial adaptation of the T125 Japanese scenario document, not a certified sentence-by-sentence translation.*')
-para('**Edition:** UC-NOVEL-T126-EN-2026-11-27. **Japanese source:** T125 editorial edition, preserved byte-for-byte. **Source SHA-256:** `'+source_sha+'`.')
+para('**Edition:** UC-NOVEL-T126-EN-2026-11-27. **Japanese source:** Original T125 editorial edition, preserved separately in the Project Library rather than tracked in this English-only repository. **Source SHA-256:** `'+source_sha+'`.')
 heading(2,'A practical reading guide — one place for scope and limits')
 para('The fictional company Aoba Corporate Services has fourteen back-office departments, three representative roles in each, and forty-two fictional staff members. This book follows seventy-eight requirement-specific episodes, forty-two role-based episodes, and eighty-four potential summary variants (14 departments × 3 roles × 2 lengths). Branches within a scene are alternatives rather than a claim that every event happened in the same sequence.')
 add('| Category | Meaning in this edition |\n|---|---|\n')
@@ -341,13 +348,13 @@ para('Each item below is grounded in the T125 source\'s REQ identifier and title
 for n,_,title,*_ in R:
  para(f'- **REQ-{n:03d}** — {title} (Part I, Case {n:02d}).')
 heading(2,'Status and provenance')
-para('Japanese manuscript source: `BackOfficeAI_T125_Japanese_Source.md`. This source is retained byte-for-byte in the same pull request; consult the provenance manifest for its original Japanese filename.')
+para('Japanese manuscript source: the separately preserved T125 source from the Project Library, pinned to the SHA-256 recorded above. The original is not tracked in this English-only Git repository.')
 para('Source-derived facts: 78 cases, 42 fictional actors, 84 proposed summary variants, document ACL rules, format limitations, worker behavior and the fictitious ten-day ledger. Editorially re-created: English dialogue, most narrative connective text and some branch detail. **The EN file is a coverage-preserving English adaptation, not a full line-by-line translation.** Where exact Japanese wording is important, consult the preserved original.')
 para('Editorial source note: the preserved T125 appendix contains unfinished phrases in its provenance and closing afterword. The English edition does not invent a missing Japanese continuation. Readers needing exact wording should consult the preserved Japanese source.')
 para('No new Azure data-plane integration, genuine Defender scan, AI summary service, or formal acceptance test was executed for this document publication. **Formal ST 0/20, Release NO-GO.**')
 
 en='\n'.join(prose).strip()+'\n'
-assert not re.search('[ぁ-ゟァ-ヿ一-龯]',en), 'English edition includes Japanese script'
+assert not re.search(r'[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]',en), 'English edition includes Japanese script'
 assert len(re.findall(r'^## Case \d{2} —',en,re.M))==78
 assert len(re.findall(r'^### Actor \d{2} —',en,re.M))==42
 assert len(re.findall(r'^### Summary \d{2} —',en,re.M))==84
@@ -386,6 +393,6 @@ nav='<nav><a href="#top">Start</a><a href="#toc">Contents</a><a href="#end">End<
 toc_html='<div id="toc"><h2>Chapter index</h2>'+'<ol>'+''.join(f'<li><a href="#{rid}">{html.escape(name)}</a></li>' for rid,name in toc)+'</ol></div>'
 htmlout='<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BackOffice AI T126 English Use-Case Narrative</title>'+CSS+'<body id="top">'+nav+toc_html+'\n'.join(parts)+'<div id="end"></div></body></html>\n'
 (P/'BackOfficeAI_T126_English_Use_Case_Narrative.html').write_text(htmlout,encoding='utf-8')
-manifest={'edition':'T126_EN_EDITORIAL_ADAPTATION','translation_type':'coverage_preserving_english_adaptation_not_line_by_line','source_sha256':source_sha,'source_chars':len(source),'english_chars':len(en),'english_words':len(en.split()),'source_cases':78,'source_actors':42,'source_variants':84,'english_cases':78,'english_actors':42,'english_variants':84,'fictional_business_days':10,'cross_department_scenarios':14,'source_japanese_path':'docs/use_cases/BackOfficeAI_T125_Japanese_Source.md','original_japanese_filename':'BackOfficeAI_全78要件_42アクター_84要約_T125_人物業務整合精査版.md','english_sha256':hashlib.sha256(OUT.read_bytes()).hexdigest(),'english_html_sha256':hashlib.sha256((P/'BackOfficeAI_T126_English_Use_Case_Narrative.html').read_bytes()).hexdigest(),'real_sut_st_passed':0,'release_decision':'NO_GO'}
+manifest={'edition':'T126_EN_EDITORIAL_ADAPTATION','translation_type':'coverage_preserving_english_adaptation_not_line_by_line','source_sha256':source_sha,'source_chars':SOURCE_CHARS,'english_chars':len(en),'english_words':len(en.split()),'source_cases':78,'source_actors':42,'source_variants':84,'english_cases':78,'english_actors':42,'english_variants':84,'fictional_business_days':10,'cross_department_scenarios':14,'source_location':'external_Project_Library_T125_not_tracked_in_english_only_repository','english_sha256':hashlib.sha256(OUT.read_bytes()).hexdigest(),'english_html_sha256':hashlib.sha256((P/'BackOfficeAI_T126_English_Use_Case_Narrative.html').read_bytes()).hexdigest(),'real_sut_st_passed':0,'release_decision':'NO_GO'}
 (P/'T126_TRANSLATION_PROVENANCE.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
 print(json.dumps(manifest,indent=2,ensure_ascii=False))

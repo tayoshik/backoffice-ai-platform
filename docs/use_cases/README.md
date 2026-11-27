@@ -1,12 +1,12 @@
 # BackOffice AI — English scenario narratives (T126)
 
-**For reviewers:** The English document below is a coverage-preserving **editorial adaptation**, **not** a verified line-by-line translation. The complete Japanese source is preserved unchanged. Both are scenario/specification aids, not real Azure or production acceptance evidence.
+**For reviewers:** The English document below is a coverage-preserving **editorial adaptation**, **not** a verified line-by-line translation. The complete Japanese source is preserved separately in the Project Library because the Git repository requires English-only text. Both are scenario/specification aids, not real Azure or production acceptance evidence.
 
 | Resource | Link |
 |---|---|
 | English Markdown | [Read the 78-case, 42-actor, 84-summary English edition](BackOfficeAI_T126_English_Use_Case_Narrative.md) |
 | English HTML | [Read the standalone chapter-indexed edition](BackOfficeAI_T126_English_Use_Case_Narrative.html) |
-| Japanese T125 source | [Exact original Japanese manuscript](BackOfficeAI_T125_Japanese_Source.md) |
+| Japanese T125 source | Preserved outside Git in the Project Library, SHA-256 recorded in the manifest |
 | Translation limits | [Scope and remaining fidelity gaps](T126_SCOPE_AND_GAPS.md) |
 | Manifest and evidence | [SHA-256 and inventory JSON](T126_TRANSLATION_PROVENANCE.json) |
 

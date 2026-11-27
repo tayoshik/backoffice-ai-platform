@@ -2,7 +2,7 @@
 
 *A traceable English editorial adaptation of the T125 Japanese scenario document, not a certified sentence-by-sentence translation.*
 
-**Edition:** UC-NOVEL-T126-EN-2026-11-27. **Japanese source:** T125 editorial edition, preserved byte-for-byte. **Source SHA-256:** `4453e71105b711f68d21d1dc4b855c6125b177b4cc5cea04c3f4d9a3dcc2cc1f`.
+**Edition:** UC-NOVEL-T126-EN-2026-11-27. **Japanese source:** Original T125 editorial edition, preserved separately in the Project Library rather than tracked in this English-only repository. **Source SHA-256:** `4453e71105b711f68d21d1dc4b855c6125b177b4cc5cea04c3f4d9a3dcc2cc1f`.
 
 ## A practical reading guide — one place for scope and limits
 
@@ -6552,7 +6552,7 @@ Each item below is grounded in the T125 source's REQ identifier and title. The E
 
 ## Status and provenance
 
-Japanese manuscript source: `BackOfficeAI_T125_Japanese_Source.md`. This source is retained byte-for-byte in the same pull request; consult the provenance manifest for its original Japanese filename.
+Japanese manuscript source: the separately preserved T125 source from the Project Library, pinned to the SHA-256 recorded above. The original is not tracked in this English-only Git repository.
 
 Source-derived facts: 78 cases, 42 fictional actors, 84 proposed summary variants, document ACL rules, format limitations, worker behavior and the fictitious ten-day ledger. Editorially re-created: English dialogue, most narrative connective text and some branch detail. **The EN file is a coverage-preserving English adaptation, not a full line-by-line translation.** Where exact Japanese wording is important, consult the preserved original.
 

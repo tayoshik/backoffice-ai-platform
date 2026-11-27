@@ -25,18 +25,42 @@ def zmake(files, compression=zipfile.ZIP_DEFLATED):
     return buf.getvalue()
 
 
+
 def docx(body='Legal contract for review'):
-    xml=('<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-         '<w:body><w:p><w:r><w:t>'+body+'</w:t></w:r></w:p></w:body></w:document>')
-    return zmake([('[Content_Types].xml','<Types/>'),('word/document.xml',xml)])
+    ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    office='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+    pkg='http://schemas.openxmlformats.org/package/2006/relationships'
+    ct='http://schemas.openxmlformats.org/package/2006/content-types'
+    xml=(f'<w:document xmlns:w="{ns}"><w:body><w:p><w:r>'
+         f'<w:t>{body}</w:t></w:r></w:p></w:body></w:document>')
+    types=(f'<Types xmlns="{ct}"><Override PartName="/word/document.xml" '
+           'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+    rels=(f'<Relationships xmlns="{pkg}"><Relationship Id="rMain" '
+          f'Type="{office}/officeDocument" Target="word/document.xml"/></Relationships>')
+    return zmake([('[Content_Types].xml',types),('_rels/.rels',rels),
+                  ('word/document.xml',xml)])
 
 
 def xlsx():
-    workbook='<workbook/>'
-    sheets='<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Approved</t></is></c><c r="C1"><v>42</v></c></row></sheetData></worksheet>'
-    strings='<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Budget</t></si></sst>'
-    return zmake([('[Content_Types].xml','<Types/>'),('xl/workbook.xml',workbook),
-                  ('xl/sharedStrings.xml',strings),('xl/worksheets/sheet1.xml',sheets)])
+    ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+    office='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+    pkg='http://schemas.openxmlformats.org/package/2006/relationships'
+    ct='http://schemas.openxmlformats.org/package/2006/content-types'
+    types=(f'<Types xmlns="{ct}"><Override PartName="/xl/workbook.xml" '
+           'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>')
+    rootrels=(f'<Relationships xmlns="{pkg}"><Relationship Id="rMain" '
+              f'Type="{office}/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+    workbook=(f'<workbook xmlns="{ns}" xmlns:r="{office}"><sheets>'
+              '<sheet name="Budget" sheetId="1" r:id="rSheet1"/></sheets></workbook>')
+    sheetrels=(f'<Relationships xmlns="{pkg}"><Relationship Id="rSheet1" '
+               f'Type="{office}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
+    sheet=(f'<worksheet xmlns="{ns}"><sheetData><row r="1">'
+           '<c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Approved</t></is></c>'
+           '<c r="C1"><v>42</v></c></row></sheetData></worksheet>')
+    strings=f'<sst xmlns="{ns}"><si><t>Budget</t></si></sst>'
+    return zmake([('[Content_Types].xml',types),('_rels/.rels',rootrels),
+                  ('xl/workbook.xml',workbook),('xl/_rels/workbook.xml.rels',sheetrels),
+                  ('xl/worksheets/sheet1.xml',sheet),('xl/sharedStrings.xml',strings)])
 
 
 class FormatTests(unittest.TestCase):

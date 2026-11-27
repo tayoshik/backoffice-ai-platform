@@ -422,6 +422,7 @@ def azure_readiness():
         'blob_cosmos_recovery_saga': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
         'servicebus_outbox_dispatch': 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED',
         'defender_scan_evidence_inbox': 'OFFLINE_CANDIDATE_ONLY_NOT_CONNECTED',
+        'defender_scan_tag_corroboration': 'OFFLINE_READ_ONLY_UNATTESTED_NOT_CONNECTED',
         'defender_verified_clean': 'NOT_IMPLEMENTED',
         'search_acl': 'MUST_RECHECK_CANONICAL_COSMOS_POLICY',
         'signed_st': '0/20', 'release': 'NO_GO',

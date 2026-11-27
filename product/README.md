@@ -180,3 +180,27 @@ Blob. A lost Complete acknowledgement is not automatically retried.
 reference is not connected to T118 Web/API/Worker or real Azure. See
 `docs/T131_DEFENDER_SCAN_RESULT_INBOX_OFFLINE.md`. Formal ST 0/20;
 release NO-GO.
+
+
+## T132 — Independent Blob scan-result tag corroboration (offline only)
+
+`boai.scan_tag_gate.IndependentScanTagGate` uses a separately supplied AzureRest
+identity to GET Blob Index Tags (`?comp=tags`) from the fixed, authorized
+Blob account/container and rechecks T131 settled evidence, canonical T129
+SHA-256 source bytes, Cosmos Document/Outbox, and Blob ETag before/after the
+read. Results are recorded in a private 0600 SQLite journal. Conflicting
+observations are blocked; no overwrite, retry or state promotion.
+
+Matching clean claims only result in `MATCHED_UNATTESTED`. **Blob index tags
+can be written by other authorized identities, so they are not an independent
+publisher signature**. This module never sets `defender_verified_clean`, never
+changes `PENDING_SCAN`, and never releases the document. It is disconnected
+from the T118 application. **No live Azure calls.**
+
+```bash
+cd product
+python3 -m unittest discover -s tests -p 'test_t132_scan_tag_gate.py' -v
+python3 -m unittest discover -s tests -q
+```
+
+See `docs/T132_DEFENDER_TAG_INDEPENDENT_CORROBORATION.md`.

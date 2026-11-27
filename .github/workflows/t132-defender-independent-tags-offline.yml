@@ -1,0 +1,44 @@
+name: T132 independent Defender Blob scan-tag corroboration (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/scan_tag_gate.py'
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t132_scan_tag_gate.py'
+      - 'docs/T132_DEFENDER_TAG_INDEPENDENT_CORROBORATION.md'
+      - '.github/workflows/t132-defender-independent-tags-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/scan_tag_gate.py'
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t132_scan_tag_gate.py'
+      - 'docs/T132_DEFENDER_TAG_INDEPENDENT_CORROBORATION.md'
+      - '.github/workflows/t132-defender-independent-tags-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline-independent-tag-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: T132 stdlib syntax check
+        run: python3 -m py_compile product/boai/scan_tag_gate.py product/boai/azure_rest.py
+      - name: T132 synthetic tag source and threat boundary
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t132_scan_tag_gate.py' -v
+      - name: Full product local regression (no Azure)
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: Document release fails closed
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai.azure_rest import azure_readiness
+          status=azure_readiness()
+          assert status['defender_scan_tag_corroboration']=='OFFLINE_READ_ONLY_UNATTESTED_NOT_CONNECTED'
+          assert status['defender_verified_clean']=='NOT_IMPLEMENTED'
+          assert status['signed_st']=='0/20' and status['release']=='NO_GO'
+          print('T132_TAG_MATCH_IS_NOT_DEFENDER_SIGNATURE_NO_GO=PASS')
+          PY

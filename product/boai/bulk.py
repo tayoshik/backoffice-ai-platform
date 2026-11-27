@@ -52,6 +52,7 @@ def initialize(db):
 
 
 def _uploader(db, actor_id):
+    core._t151_hold(db, 'BULK_STAGE', actor_id)
     actor = core.actor_for(db, actor_id)
     if actor['role'] not in ('REGISTRAR', 'DEPARTMENT_MANAGER'):
         raise core.AppError(403, 'ROLE_DENIED')
@@ -59,6 +60,7 @@ def _uploader(db, actor_id):
 
 
 def _batch(db, actor_id, batch_id, require_owner=False):
+    core._t151_hold(db, 'BULK_STATUS', actor_id)
     actor = core.actor_for(db, actor_id)
     if not isinstance(batch_id,str) or not ID.fullmatch(batch_id):
         raise core.AppError(404, 'NOT_FOUND')
@@ -167,6 +169,7 @@ def seal_batch(db, actor_id, batch_id):
 
 
 def list_batches(db, actor_id, limit=30):
+    core._t151_hold(db, 'BULK_STATUS', actor_id)
     actor = core.actor_for(db,actor_id)
     if actor['role']=='DEPARTMENT_MANAGER':
         rows=db.execute('SELECT id FROM batches WHERE department=? ORDER BY created_at DESC LIMIT ?',
@@ -222,6 +225,7 @@ def batch_status(db, actor_id, batch_id):
 
 
 def claim_item(db, *, now=None,lease_seconds=30):
+    core._t151_hold(db, 'BULK_WORKER_CLAIM')
     now=time.time() if now is None else now
     with core.transaction(db):
         # One item per transaction keeps memory bounded and batch imports restartable.
@@ -245,6 +249,7 @@ def claim_item(db, *, now=None,lease_seconds=30):
 
 
 def settle_item(db, claim, *, now=None):
+    core._t151_hold(db, 'BULK_WORKER_SETTLE')
     now=time.time() if now is None else now
     with core.transaction(db):
         row=db.execute("""SELECT i.*,b.owner,b.department FROM batch_items i
@@ -284,6 +289,7 @@ def settle_item(db, claim, *, now=None):
 
 
 def fail_item(db, claim, *, now=None):
+    core._t151_hold(db, 'BULK_WORKER_FAILURE')
     now=time.time() if now is None else now
     with core.transaction(db):
         row=db.execute("SELECT * FROM batch_items WHERE id=?",(claim['id'],)).fetchone()

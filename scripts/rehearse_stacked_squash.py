@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Rehearse squash integration in an isolated local Git clone; never merge PRs."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from audit_stacked_pr_snapshot import Blocked, _unique_keys, inspect
+
+
+class RehearsalBlocked(Blocked):
+    pass
+
+
+def run(repo, *args, allow_failure=False):
+    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0",
+           "GIT_ALLOW_PROTOCOL": "file"}
+    try:
+        p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True,
+                           timeout=45, check=False, env=env)
+    except (OSError, subprocess.TimeoutExpired):
+        raise RehearsalBlocked("GIT_REHEARSAL_UNAVAILABLE") from None
+    if p.returncode and not allow_failure:
+        raise RehearsalBlocked("GIT_REHEARSAL_COMMAND_FAILED")
+    return p
+
+
+def out(repo, *args):
+    return run(repo, *args).stdout.decode("utf-8", errors="strict").strip()
+
+
+def paths(raw):
+    return {s.decode("utf-8", errors="strict") for s in raw.split(b"\x00") if s}
+
+
+def entry(repo, treeish, path):
+    result = run(repo, "ls-tree", "-z", treeish, "--", path).stdout
+    if not result:
+        return None
+    # Compare mode/type/object id. Path is checked independently in both trees.
+    if result.count(b"\x00") != 1:
+        raise RehearsalBlocked("UNEXPECTED_GIT_TREE_ENTRY")
+    return result.split(b"\t", 1)[0]
+
+
+def rehearse(root, manifest):
+    # This call checks all pinned refs and their ancestry before any scratch writes.
+    baseline = inspect(root, manifest)
+    with tempfile.TemporaryDirectory(prefix="boai-squash-rehearsal-") as tmp:
+        scratch = Path(tmp) / "scratch"
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "file"}
+        try:
+            cp = subprocess.run(
+                ["git", "clone", "--local", "--no-hardlinks", "--no-checkout",
+                 "--quiet", str(Path(root).resolve()), str(scratch)],
+                capture_output=True, timeout=90, env=env, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            raise RehearsalBlocked("SCRATCH_CLONE_UNAVAILABLE") from None
+        if cp.returncode:
+            raise RehearsalBlocked("SCRATCH_CLONE_FAILED")
+        run(scratch, "config", "user.name", "Offline Synthetic Rehearsal")
+        run(scratch, "config", "user.email", "offline-squash@example.invalid")
+        run(scratch, "checkout", "--quiet", "-B", "scratch-main", manifest["main_sha"])
+        stages = []
+        for row in manifest["prs"]:
+            number, parent, head = row["number"], row["base_sha"], row["head_sha"]
+            expected = paths(run(scratch, "diff", "--name-only", "-z",
+                                 "--no-renames", parent, head).stdout)
+            if not expected:
+                raise RehearsalBlocked(f"PR_{number}_EMPTY_INCREMENT")
+            merge = run(scratch, "merge", "--squash", "--no-commit", head,
+                        allow_failure=True)
+            if merge.returncode:
+                unmerged = paths(run(scratch, "diff", "--name-only", "-z",
+                                     "--diff-filter=U", allow_failure=True).stdout)
+                # Avoid emitting raw Git stderr or private conflict content.
+                raise RehearsalBlocked(
+                    f"PR_{number}_SQUASH_CONFLICT" if unmerged
+                    else f"PR_{number}_SQUASH_FAILED")
+            changed = paths(run(scratch, "diff", "--cached", "--name-only", "-z",
+                                "--no-renames").stdout)
+            if changed - expected:
+                raise RehearsalBlocked(f"PR_{number}_UNEXPECTED_STAGE_PATHS")
+            staged_tree = out(scratch, "write-tree")
+            for path in expected:
+                if entry(scratch, staged_tree, path) != entry(scratch, head, path):
+                    raise RehearsalBlocked(f"PR_{number}_INCREMENT_CONTENT_MISMATCH")
+            if not changed:
+                raise RehearsalBlocked(f"PR_{number}_NO_NEW_CHANGES")
+            run(scratch, "commit", "--quiet", "-m", f"SYNTHETIC squash of PR {number}")
+            if out(scratch, "rev-parse", "HEAD^{tree}") != staged_tree:
+                raise RehearsalBlocked(f"PR_{number}_SCRATCH_TREE_DRIFT")
+            stages.append({"pr": number, "increment_paths": len(expected),
+                           "applied_paths": len(changed), "unchanged_paths": len(expected - changed),
+                           "status": "SYNTHETIC_SQUASH_RECONCILED"})
+        return {"status": "PASS_SYNTHETIC_SQUASH_REHEARSAL_ONLY",
+                "snapshot": baseline["status"], "stages_reconciled": len(stages),
+                "main_modified": False, "existing_prs_modified": False,
+                "merge_authorized": False, "release": "NO_GO", "stages": stages,
+                "limitations": "No actual GitHub merge or independent review performed"}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Offline-only squash rehearsal")
+    parser.add_argument("--repo", default=".")
+    parser.add_argument("--manifest", default="assurance/stacked_pr_snapshot.json")
+    args = parser.parse_args(argv)
+    try:
+        with open(args.manifest, encoding="utf-8") as f:
+            manifest = json.load(f, object_pairs_hook=_unique_keys)
+        result, rc = rehearse(Path(args.repo), manifest), 0
+    except (Blocked, OSError, ValueError, UnicodeError) as error:
+        result, rc = {"status": "BLOCKED", "reason": error.code if isinstance(error, Blocked)
+                      else "REHEARSAL_INPUT_ERROR", "merge_authorized": False,
+                      "release": "NO_GO"}, 3
+    print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

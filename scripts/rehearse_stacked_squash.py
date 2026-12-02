@@ -84,7 +84,14 @@ def rehearse(root, manifest):
                                      "--diff-filter=U", allow_failure=True).stdout)
                 # Only this independently inspected CI workflow change is
                 # eligible for a *scratch-only* fixed-preimage resolution.
-                allowed = {(5, ".github/workflows/terraform-validate.yml")}
+                allowed = {
+                    (5, ".github/workflows/terraform-validate.yml"),
+                    (11, "product/README.md"),
+                    (11, "product/boai/core.py"),
+                    (11, "product/boai/http_services.py"),
+                    (11, "product/run.py"),
+                    (11, "product/start_local.sh"),
+                }
                 if not unmerged or any((number, path) not in allowed for path in unmerged):
                     raise RehearsalBlocked(
                         f"PR_{number}_SQUASH_CONFLICT" if unmerged

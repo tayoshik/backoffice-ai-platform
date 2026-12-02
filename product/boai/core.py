@@ -104,10 +104,21 @@ def initialize(db):
         # Only synthetic actors are seeded. No real Entra identity mapping is assumed.
         from . import bulk
         bulk.initialize(db)
+        from . import t151_runtime_guard
+        t151_runtime_guard.initialize(db)
         for i in range(14):
             for j, role in enumerate(ROLES):
                 actor = f"ACT-{i * 3 + j + 1:02d}"
                 db.execute("INSERT OR IGNORE INTO actors(id,department,role) VALUES(?,?,?)", (actor, i + 1, role))
+
+
+def _t151_hold(db, action, actor_id=None, doc_id=None):
+    """Deny-only boundary in STRICT mode; legacy demo remains unapproved."""
+    from . import t151_runtime_guard as guard
+    try:
+        return guard.enforce(db, action, actor_id=actor_id, doc_id=doc_id)
+    except guard.SafetyHold:
+        raise AppError(423, guard.SafetyHold.code) from None
 
 
 def actor_for(db, actor_id: str) -> dict:
@@ -130,6 +141,7 @@ def valid_filename(name):
 
 
 def upload(db, actor_id, filename, content: str):
+    _t151_hold(db, 'UPLOAD', actor_id)
     actor = actor_for(db, actor_id)
     if actor["role"] not in ("REGISTRAR", "DEPARTMENT_MANAGER"):
         raise AppError(403, "ROLE_DENIED")
@@ -177,16 +189,18 @@ def public_doc(row):
     return {"id": row["id"], "filename": row["filename"], "status": row["status"],
             "version": row["version"], "department": row["department"],
             "preview256": row["preview256"], "preview5120": row["preview5120"],
-            "summary_quality": "EXTRACTIVE_PREVIEW_NOT_AI",
+            "summary_quality": ("TEXT_EXTRACTION_UNAVAILABLE" if row["status"] == "EXTRACTION_UNAVAILABLE_DEV_ONLY" else "EXTRACTIVE_PREVIEW_NOT_AI"),
             "malware_scan": "SYNTHETIC_NOT_DEFENDER"}
 
 
 def get_document(db, actor_id, doc_id):
+    _t151_hold(db, 'READ_CONTENT', actor_id, doc_id)
     _, row = _visible(db, actor_id, doc_id)
     return public_doc(row)
 
 
 def list_documents(db, actor_id, query=""):
+    _t151_hold(db, 'SEARCH', actor_id)
     actor = actor_for(db, actor_id)
     if not isinstance(query, str) or len(query) > 200:
         raise AppError(400, "INVALID_SEARCH_QUERY")
@@ -204,6 +218,7 @@ def list_documents(db, actor_id, query=""):
 
 def set_document_acl(db, manager_id, doc_id, grantee_id, grant: bool):
     """Document-scoped provisional read ACL; only same-department manager may edit."""
+    _t151_hold(db, 'MANAGE_ACL', manager_id, doc_id)
     actor = actor_for(db, manager_id)
     if actor["role"] != "DEPARTMENT_MANAGER":
         raise AppError(403, "ROLE_DENIED")
@@ -223,11 +238,15 @@ def set_document_acl(db, manager_id, doc_id, grantee_id, grant: bool):
                DO UPDATE SET permission='READ'""", (doc_id, grantee_id))
         else:
             db.execute("DELETE FROM document_acl WHERE doc_id=? AND actor_id=?", (doc_id, grantee_id))
+        # Invalidate synthetic cached HOLD receipts within the same SQL commit.
+        from . import t151_runtime_guard
+        t151_runtime_guard.invalidate_acl(db, doc_id)
         audit(db, actor, "ACL_GRANT" if grant else "ACL_REVOKE", doc_id, "APPLIED")
     return {"document_id": doc_id, "changed": True, "permission": "READ" if grant else "REVOKED"}
 
 
 def delete_document(db, actor_id, doc_id):
+    _t151_hold(db, 'DELETE', actor_id, doc_id)
     actor = actor_for(db, actor_id)
     if actor["role"] != "DEPARTMENT_MANAGER":
         raise AppError(403, "ROLE_DENIED")
@@ -237,11 +256,14 @@ def delete_document(db, actor_id, doc_id):
            content=x'', preview256=NULL, preview5120=NULL, updated_at=?
            WHERE id=? AND department=? AND version=?""",
            (time.time(), doc_id, actor["department"], row["version"]))
+        from . import t151_runtime_guard
+        t151_runtime_guard.invalidate_document(db, doc_id, retired=True)
         audit(db, actor, "DELETE", doc_id, "TOMBSTONED")
     return {"deleted": True, "id": doc_id}
 
 
 def audit_events(db, actor_id):
+    _t151_hold(db, 'READ_AUDIT', actor_id)
     actor = actor_for(db, actor_id)
     if actor["role"] != "DEPARTMENT_MANAGER":
         raise AppError(403, "ROLE_DENIED")
@@ -250,14 +272,20 @@ def audit_events(db, actor_id):
 
 
 def claim_job(db, *, now=None, lease_seconds=30):
+    _t151_hold(db, 'WORKER_CLAIM')
     now = time.time() if now is None else now
     with transaction(db):
-        row = db.execute("""SELECT * FROM jobs WHERE status='QUEUED'
-           OR (status='LEASED' AND lease_until <= ?) ORDER BY created_at LIMIT 1""", (now,)).fetchone()
+        # Retire all due, exhausted leases atomically, then continue to another
+        # runnable job in the SAME claim. A terminal head must not starve others.
+        db.execute("""UPDATE jobs SET status='DLQ',outcome='ATTEMPT_LIMIT',
+           lease_token=NULL,lease_until=0 WHERE attempts>=?
+           AND (status='QUEUED' OR (status='LEASED' AND lease_until<=?))""",
+           (MAX_ATTEMPTS, now))
+        row = db.execute("""SELECT * FROM jobs
+           WHERE (status='QUEUED' OR (status='LEASED' AND lease_until<=?))
+           AND attempts < ? ORDER BY created_at LIMIT 1""",
+           (now, MAX_ATTEMPTS)).fetchone()
         if row is None:
-            return None
-        if row["attempts"] >= MAX_ATTEMPTS:
-            db.execute("UPDATE jobs SET status='DLQ', outcome='ATTEMPT_LIMIT', lease_token=NULL WHERE id=?", (row["id"],))
             return None
         token = secrets.token_hex(24)
         db.execute("""UPDATE jobs SET status='LEASED', attempts=attempts+1,
@@ -274,6 +302,7 @@ def _preview(content: bytes):
 
 
 def settle_job(db, claim, *, now=None):
+    _t151_hold(db, 'WORKER_SETTLE')
     now = time.time() if now is None else now
     with transaction(db):
         job = db.execute("SELECT * FROM jobs WHERE id=?", (claim["id"],)).fetchone()
@@ -291,22 +320,28 @@ def settle_job(db, claim, *, now=None):
                 (now, doc["id"], doc["version"]))
             outcome = "DEV_TEST_QUARANTINED"
         else:
-            p256, p5120 = _preview(doc["content"])
-            updated = db.execute("""UPDATE documents SET status='PREVIEW_READY_DEV_ONLY',
+            from . import formats
+            p256, p5120, has_text = formats.extract_preview(doc["filename"],doc["content"])
+            next_state = 'PREVIEW_READY_DEV_ONLY' if has_text else 'EXTRACTION_UNAVAILABLE_DEV_ONLY'
+            updated = db.execute("""UPDATE documents SET status=?,
                 preview256=?,preview5120=?,version=version+1,updated_at=?
                 WHERE id=? AND version=? AND status='PENDING_DEV_SCAN'""",
-                (p256, p5120, now, doc["id"], doc["version"]))
-            outcome = "EXTRACTIVE_PREVIEW_READY" if updated.rowcount == 1 else "CAS_REJECTED"
+                (next_state,p256, p5120, now, doc["id"], doc["version"]))
+            outcome = ("EXTRACTIVE_PREVIEW_READY" if has_text else "EXTRACTION_UNAVAILABLE") if updated.rowcount == 1 else "CAS_REJECTED"
         db.execute("UPDATE jobs SET status='DONE',outcome=?,lease_token=NULL WHERE id=?", (outcome, job["id"]))
         if doc and outcome != "STALE_SOURCE_NO_WRITE":
             audit(db, {"id": "DEV-WORKER", "department": doc["department"]}, "WORKER", doc["id"], outcome)
         return outcome
 
 
-def fail_job(db, claim):
+def fail_job(db, claim, *, now=None):
+    _t151_hold(db, 'WORKER_FAILURE')
+    now = time.time() if now is None else now
     with transaction(db):
         row = db.execute("SELECT * FROM jobs WHERE id=?", (claim["id"],)).fetchone()
-        if not row or row["status"] != "LEASED" or row["lease_token"] != claim["lease_token"]:
+        if (not row or row["status"] != "LEASED"
+                or row["lease_until"] <= now
+                or row["lease_token"] != claim["lease_token"]):
             return "STALE_LEASE_REJECTED"
         status = "DLQ" if row["attempts"] >= MAX_ATTEMPTS else "QUEUED"
         db.execute("UPDATE jobs SET status=?,outcome='DEV_FAILURE',lease_token=NULL,lease_until=0 WHERE id=?",
@@ -331,4 +366,6 @@ def readiness():
     return {"status": "LOCAL_DEVELOPMENT_ONLY", "real_sut": "NOT_ATTESTED",
             "real_entra": "NOT_IMPLEMENTED", "azure_persistence": "NOT_IMPLEMENTED",
             "defender_delivery": "NOT_IMPLEMENTED", "ai_summaries": "NOT_IMPLEMENTED",
-            "formal_st": "0/20", "release": "NO_GO"}
+            "formal_st": "0/20", "release": "NO_GO",
+            "t151_strict_deny_only": __import__('os').environ.get('BOAI_T151_SECURITY_MODE') == 'STRICT',
+            "t151_business_authorized": False}

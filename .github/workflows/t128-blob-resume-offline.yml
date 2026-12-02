@@ -1,0 +1,41 @@
+name: T128 Azure Blob restartable block staging (offline protocol only)
+on:
+  push:
+    paths:
+      - 'product/boai/blob_blocks.py'
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t128_blob_blocks.py'
+      - 'docs/T128_BLOB_BLOCK_UPLOAD_OFFLINE.md'
+      - '.github/workflows/t128-blob-resume-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/blob_blocks.py'
+      - 'product/boai/azure_rest.py'
+      - 'product/tests/test_t128_blob_blocks.py'
+      - 'docs/T128_BLOB_BLOCK_UPLOAD_OFFLINE.md'
+      - '.github/workflows/t128-blob-resume-offline.yml'
+permissions:
+  contents: read
+jobs:
+  blob-block-protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python stdlib source syntax
+        run: python3 -m py_compile product/boai/blob_blocks.py product/boai/azure_rest.py product/tests/test_t128_blob_blocks.py
+      - name: All offline product regression and Blob restart/reconcile tests
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -v
+      - name: Fail-closed Azure readiness contract
+        run: |
+          PYTHONPATH=product python3 - <<'PYCODE'
+          from boai.azure_rest import azure_readiness
+          a = azure_readiness()
+          assert a['blob_block_resume_readback'] == 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED'
+          assert a['cosmos_atomic_document_outbox'] == 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED'
+          assert a['azure_live_calls'] == 'NOT_EXECUTED'
+          assert a['signed_st'] == '0/20' and a['release'] == 'NO_GO'
+          print('T128_PROTOCOL_ONLY=YES; RELEASE=NO_GO; LIVE_AZURE_CALLS=NONE')
+          PYCODE

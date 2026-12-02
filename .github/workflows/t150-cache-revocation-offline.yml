@@ -1,0 +1,59 @@
+name: T150 synthetic cache invalidation and ACL revocation (offline only)
+on:
+  pull_request:
+    paths:
+      - 'product/boai/cache_revocation_guard.py'
+      - 'product/boai/cross_surface_guard.py'
+      - 'product/boai/provisional_classification.py'
+      - 'product/boai/summary_variants.py'
+      - 'product/boai/summary_quality_gate.py'
+      - 'product/tests/test_t150_cache_revocation_guard.py'
+      - 'docs/T150_SYNTHETIC_CACHE_REVOCATION_OFFLINE.md'
+      - '.github/workflows/t150-cache-revocation-offline.yml'
+  push:
+    paths:
+      - 'product/boai/cache_revocation_guard.py'
+      - 'product/boai/cross_surface_guard.py'
+      - 'product/boai/provisional_classification.py'
+      - 'product/boai/summary_variants.py'
+      - 'product/boai/summary_quality_gate.py'
+      - 'product/tests/test_t150_cache_revocation_guard.py'
+      - 'docs/T150_SYNTHETIC_CACHE_REVOCATION_OFFLINE.md'
+      - '.github/workflows/t150-cache-revocation-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout reviewed source
+        uses: actions/checkout@v4
+      - name: Run T150 cache denial and revocation tests
+        working-directory: product
+        run: |
+          set -Eeuo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 -m unittest discover -s tests -p 'test_t150_cache_revocation_guard.py' -q
+          python3 -m unittest discover -s tests -p 'test_t149_offline_summary_scheduler.py' -q
+          python3 -m unittest discover -s tests -p 'test_t148_summary_quality_gate.py' -q
+          python3 -m unittest discover -s tests -p 'test_t147_summary_variants.py' -q
+      - name: Run complete local product regression
+        working-directory: product
+        run: |
+          set -Eeuo pipefail
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q
+      - name: Confirm unapproved and deny-only boundaries
+        working-directory: product
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          from boai import core
+          from boai.cache_revocation_guard import _out
+          assert core.readiness()['formal_st']=='0/20'
+          assert core.readiness()['release']=='NO_GO'
+          assert _out('HOLD')['authorization_granted'] is False
+          assert _out('HOLD')['document_release_authorized'] is False
+          print('T150_SYNTHETIC_DENY_ONLY=PASS')
+          PY

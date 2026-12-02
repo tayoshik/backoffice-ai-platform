@@ -1,0 +1,35 @@
+name: T146 real T118 parser hotfix (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/formats.py'
+      - 'product/tests/test_t146_runtime_format_hotfix.py'
+      - 'docs/T146_RUNTIME_FORMAT_HOTFIX.md'
+      - '.github/workflows/t146-runtime-format-hotfix-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/formats.py'
+      - 'product/tests/test_t146_runtime_format_hotfix.py'
+permissions:
+  contents: read
+jobs:
+  t146-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: T146 actual T118 format parser cases
+        run: |
+          cd product
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_t146_runtime_format_hotfix.py' -v
+      - name: Complete Python stdlib regressions
+        run: |
+          cd product
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q
+      - name: No release authorization
+        run: |
+          grep -q 'NO_GO' docs/T146_RUNTIME_FORMAT_HOTFIX.md
+          test ! -f .env

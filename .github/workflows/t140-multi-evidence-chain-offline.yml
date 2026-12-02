@@ -1,0 +1,48 @@
+name: T140 multi-evidence chain and integrity audit (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/evidence_chain.py'
+      - 'product/tests/test_t140_evidence_chain.py'
+      - 'docs/T140_MULTI_EVIDENCE_RECEIPT_CHAIN_OFFLINE.md'
+      - '.github/workflows/t140-multi-evidence-chain-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/evidence_chain.py'
+      - 'product/tests/test_t140_evidence_chain.py'
+      - 'docs/T140_MULTI_EVIDENCE_RECEIPT_CHAIN_OFFLINE.md'
+      - '.github/workflows/t140-multi-evidence-chain-offline.yml'
+permissions:
+  contents: read
+jobs:
+  receipt-chain-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile T140 Python stdlib source
+        run: python3 -m py_compile product/boai/evidence_chain.py product/tests/test_t140_evidence_chain.py
+      - name: Run T140 synthetic multi-evidence and tamper tests
+        run: |
+          cd product
+          python3 -W error::ResourceWarning -m unittest discover -s tests -p 'test_t140_evidence_chain.py' -v
+      - name: Run all product offline regressions
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: Reject synthetic Defender attestation and release
+        run: |
+          PYTHONPATH=product python3 - <<'PY'
+          from boai.evidence_chain import _result, GENESIS
+          from boai.azure_rest import azure_readiness
+          r = _result('EVIDENCE_CHAINED_UNATTESTED_DESIGN_HOLD')
+          for k in ('publisher_attested','defender_verified_clean','document_release_authorized',
+                    'search_index_authorized','summarization_authorized',
+                    'broker_settlement_authorized','automatic_dlq_redrive','azure_environment_verified'):
+              assert r[k] is False
+          assert r['document_state'] == 'PENDING_SCAN'
+          assert r['release'] == 'NO_GO' and len(GENESIS) == 64
+          a = azure_readiness()
+          assert a['release'] == 'NO_GO' and a['signed_st'] == '0/20'
+          print('T140_OFFLINE_UNATTESTED_HASH_CHAIN_NO_RELEASE=PASS')
+          PY

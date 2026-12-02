@@ -1,0 +1,25 @@
+name: T126 English use-case source integrity (offline)
+on:
+  push:
+    branches: [audit/t118-multiformat-bulk-20261127]
+    paths:
+      - "docs/use_cases/**"
+      - ".github/workflows/t126-english-usecase.yml"
+  pull_request:
+    paths:
+      - "docs/use_cases/**"
+      - ".github/workflows/t126-english-usecase.yml"
+permissions:
+  contents: read
+jobs:
+  verify-source-and-english:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify source hashes and case inventories (stdlib only)
+        run: python3 docs/use_cases/verify_t126_usecase.py
+      - name: Rebuild English manuscript and HTML deterministically
+        run: |
+          python3 docs/use_cases/build_en.py
+          python3 docs/use_cases/verify_t126_usecase.py

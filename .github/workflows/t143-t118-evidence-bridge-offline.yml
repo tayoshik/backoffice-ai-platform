@@ -1,0 +1,51 @@
+name: T143 T118 local SQLite to evidence ABAC integration (offline)
+on:
+  push:
+    paths:
+      - 'product/boai/offline_t118_bridge.py'
+      - 'product/tests/test_t143_offline_t118_bridge.py'
+      - 'product/boai/core.py'
+      - 'product/boai/http_services.py'
+      - 'product/boai/evidence_chain.py'
+      - 'product/boai/cross_surface_guard.py'
+      - 'docs/T143_T118_T140_T142_OFFLINE_INTEGRATION.md'
+      - '.github/workflows/t143-t118-evidence-bridge-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/offline_t118_bridge.py'
+      - 'product/tests/test_t143_offline_t118_bridge.py'
+      - 'product/boai/core.py'
+      - 'product/boai/http_services.py'
+      - 'product/boai/evidence_chain.py'
+      - 'product/boai/cross_surface_guard.py'
+      - 'docs/T143_T118_T140_T142_OFFLINE_INTEGRATION.md'
+      - '.github/workflows/t143-t118-evidence-bridge-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  t143-offline-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: T143 real local T118 core plus mock evidence tests
+        working-directory: product
+        run: |
+          set -Eeuo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 -m unittest discover -s tests -p 'test_t143_offline_t118_bridge.py' -v 2>&1 | tee /tmp/t143-tests.log
+          grep -Eq '^Ran 289 tests in ' /tmp/t143-tests.log
+          if grep -Eq '^OK \(skipped=' /tmp/t143-tests.log; then
+            echo 'T143_REAL_T118_SOURCE_TESTS_WERE_SKIPPED=FAIL'
+            exit 1
+          fi
+          grep -qx 'OK' /tmp/t143-tests.log
+          python3 -m unittest discover -s tests -q
+          echo 'T143_OFFLINE_REFERENCE_NO_RELEASE=PASS'
+          echo 'T143_T118_HTTP_WORKER_RUNTIME_GATING_NOT_IMPLEMENTED=OPEN'
+          echo 'T143_REQ073_NOT_APPROVED=OPEN'
+          echo 'T143_FORMAL_AZURE_ST_0_OF_20_RELEASE_NO_GO=PASS'

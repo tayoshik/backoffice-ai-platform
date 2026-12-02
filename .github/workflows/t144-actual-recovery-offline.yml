@@ -1,0 +1,45 @@
+name: T144 actual Worker and bulk recovery regression (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/core.py'
+      - 'product/boai/bulk.py'
+      - 'product/tests/test_t144_runtime_fencing.py'
+      - 'docs/T144_LOCAL_RETRY_FENCING_OFFLINE.md'
+      - '.github/workflows/t144-actual-recovery-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/core.py'
+      - 'product/boai/bulk.py'
+      - 'product/tests/test_t144_runtime_fencing.py'
+      - 'docs/T144_LOCAL_RETRY_FENCING_OFFLINE.md'
+      - '.github/workflows/t144-actual-recovery-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  t144-actual-sqlite-recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regression tests against real T118 core and bulk
+        working-directory: product
+        run: |
+          set -Eeuo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 -m unittest discover -s tests -p 'test_t144_runtime_fencing.py' -v 2>&1 | tee /tmp/t144-runtime-tests.log
+          grep -Eq '^Ran 18 tests in ' /tmp/t144-runtime-tests.log
+          if grep -Eq '^OK \(skipped=' /tmp/t144-runtime-tests.log; then
+            echo 'T144_RUNTIME_TEST_SKIP=FAIL'
+            exit 1
+          fi
+          grep -qx 'OK' /tmp/t144-runtime-tests.log
+          python3 -m unittest discover -s tests -q
+          echo 'T144_ACTUAL_T118_RETRY_FENCING=PASS'
+          echo 'T144_AZURE_ENVIRONMENT_VERIFIED=false'
+          echo 'T144_FORMAL_ST=0/20'
+          echo 'T144_PRODUCTION_RELEASE=NO_GO'

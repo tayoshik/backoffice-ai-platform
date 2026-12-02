@@ -1,0 +1,21 @@
+{
+  "edition": "T126_EN_EDITORIAL_ADAPTATION",
+  "translation_type": "coverage_preserving_english_adaptation_not_line_by_line",
+  "source_sha256": "4453e71105b711f68d21d1dc4b855c6125b177b4cc5cea04c3f4d9a3dcc2cc1f",
+  "source_chars": 278801,
+  "english_chars": 561699,
+  "english_words": 81958,
+  "source_cases": 78,
+  "source_actors": 42,
+  "source_variants": 84,
+  "english_cases": 78,
+  "english_actors": 42,
+  "english_variants": 84,
+  "fictional_business_days": 10,
+  "cross_department_scenarios": 14,
+  "source_location": "external_Project_Library_T125_not_tracked_in_english_only_repository",
+  "english_sha256": "92fe5a98a876d91f85720f7ddee922250023bb4d3f09a5ae213fa9801f2f1885",
+  "english_html_sha256": "d94dbb85fae219257043d3d5618673c5053ccbe1c99ba246b5569dfb4118acc0",
+  "real_sut_st_passed": 0,
+  "release_decision": "NO_GO"
+}

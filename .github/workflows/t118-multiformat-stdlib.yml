@@ -1,0 +1,38 @@
+name: T118 stdlib multi-format bulk ingestion (offline only)
+on:
+  push:
+    branches:
+      - audit/t118-multiformat-bulk-20261127
+    paths:
+      - 'product/**'
+      - 'docs/T118_MULTI_FORMAT_DURABLE_BULK.md'
+      - '.github/workflows/t118-multiformat-stdlib.yml'
+  pull_request:
+    paths:
+      - 'product/**'
+      - 'docs/T118_MULTI_FORMAT_DURABLE_BULK.md'
+      - '.github/workflows/t118-multiformat-stdlib.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-stdlib-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Python standard library source and tests
+        run: |
+          python3 -m compileall -q product/boai product/tests
+          cd product
+          python3 -m unittest discover -s tests -v
+      - name: No cloud permissions / real SUT claims
+        run: |
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, 'product')
+          from boai import core
+          assert core.readiness()['release'] == 'NO_GO'
+          assert core.readiness()['azure_persistence'] == 'NOT_IMPLEMENTED'
+          assert core.readiness()['defender_delivery'] == 'NOT_IMPLEMENTED'
+          print('PASS: fail-closed; no Azure/Entra credentials')
+          PY

@@ -1,0 +1,49 @@
+name: T137 source Blob version evidence binding (offline only)
+on:
+  push:
+    paths:
+      - 'product/boai/source_version_gate.py'
+      - 'product/tests/test_t137_source_version_gate.py'
+      - 'docs/T137_SOURCE_BLOB_VERSION_EVIDENCE_BINDING_OFFLINE.md'
+      - '.github/workflows/t137-source-blob-version-offline.yml'
+  pull_request:
+    paths:
+      - 'product/boai/source_version_gate.py'
+      - 'product/tests/test_t137_source_version_gate.py'
+      - 'docs/T137_SOURCE_BLOB_VERSION_EVIDENCE_BINDING_OFFLINE.md'
+      - '.github/workflows/t137-source-blob-version-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline-source-version-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify inherited quarantine RBAC Terraform source pin
+        run: |
+          test "$(git hash-object infra/terraform/workload/rbac.tf)" = 'f5d2e6d176c315fba04e392b3eca8da3a75b92ca'
+      - name: Compile T137 stdlib source and tests
+        run: python3 -m py_compile product/boai/source_version_gate.py product/tests/test_t137_source_version_gate.py
+      - name: T137 synthetic source/version/scan-binding tests
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -p 'test_t137_source_version_gate.py' -v
+      - name: Full product offline regression
+        run: |
+          cd product
+          python3 -m unittest discover -s tests -q
+      - name: Evidence may match but risk and release hold remain
+        run: |
+          cd product
+          PYTHONPATH=. python3 - <<'PY'
+          from boai.source_version_gate import _hold
+          from boai.azure_rest import azure_readiness
+          v=_hold('EVIDENCE_BOUND_UNATTESTED_DESIGN_HOLD','synthetic',matches=True,design='HOLD_DESIGN_CONTENT_WRITER')
+          assert v['publisher_attested'] is False and v['defender_verified_clean'] is False
+          assert v['document_release_authorized'] is False and v['document_state']=='PENDING_SCAN'
+          assert v['design_review']=='HOLD_DESIGN_CONTENT_WRITER'
+          a=azure_readiness()
+          assert a['signed_st']=='0/20' and a['release']=='NO_GO'
+          print('T137_VERSION_BINDING_OFFLINE_UNATTESTED_NO_GO=PASS')
+          PY

@@ -31,11 +31,16 @@ jobs:
           cd product
           python3 -m unittest discover -s tests -p 'test_product_core.py' -v
           python3 -m unittest discover -s tests -p 'test_http_local.py' -v
-      - name: Unchanged release readiness
+      - name: Unchanged fail-closed release readiness (T116/T127 states)
         run: |
           PYTHONPATH=product python3 - <<'PYCODE'
           from boai.azure_rest import azure_readiness
-          assert azure_readiness()['release'] == 'NO_GO'
-          assert azure_readiness()['cosmos_atomic_document_outbox'] == 'NOT_IMPLEMENTED'
-          print('NO_GO — no Azure token, no Azure calls')
+          state = azure_readiness()
+          assert state['release'] == 'NO_GO'
+          assert state['signed_st'] == '0/20'
+          assert state['azure_live_calls'] == 'NOT_EXECUTED'
+          assert state['cosmos_atomic_document_outbox'] in (
+              'NOT_IMPLEMENTED', 'OFFLINE_PROTOCOL_ONLY_NOT_CONNECTED'
+          )
+          print('NO_GO - no real Azure token, no actual Azure calls')
           PYCODE

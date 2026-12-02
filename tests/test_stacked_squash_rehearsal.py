@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 import unittest
 
 from test_stacked_pr_snapshot import TestSnapshot
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "rehearse_stacked_squash.py"
+sys.path.insert(0, str(SCRIPT.parent))  # Allow imported test module to resolve sibling auditor.
 spec = importlib.util.spec_from_file_location("rehearse_stacked_squash", SCRIPT)
 squash = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(squash)

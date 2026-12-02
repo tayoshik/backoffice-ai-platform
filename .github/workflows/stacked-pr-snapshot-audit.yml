@@ -1,0 +1,29 @@
+name: Review-only stacked PR snapshot audit
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit_stacked_pr_snapshot.py'
+      - 'assurance/stacked_pr_snapshot.json'
+      - 'tests/test_stacked_pr_snapshot.py'
+      - '.github/workflows/stacked-pr-snapshot-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pinned-ancestry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Isolated negative and positive tests (no Azure)
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -m unittest discover -s tests -p 'test_stacked_pr_snapshot.py' -v
+      - name: Pinned actual Git graph and blob equivalence (no merge)
+        run: python3 scripts/audit_stacked_pr_snapshot.py --repo . --manifest assurance/stacked_pr_snapshot.json

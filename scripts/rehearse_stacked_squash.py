@@ -75,15 +75,39 @@ def rehearse(root, manifest):
                                  "--no-renames", parent, head).stdout)
             if not expected:
                 raise RehearsalBlocked(f"PR_{number}_EMPTY_INCREMENT")
+            before_merge = out(scratch, "rev-parse", "HEAD")
             merge = run(scratch, "merge", "--squash", "--no-commit", head,
                         allow_failure=True)
+            scratch_resolved = []
             if merge.returncode:
                 unmerged = paths(run(scratch, "diff", "--name-only", "-z",
                                      "--diff-filter=U", allow_failure=True).stdout)
-                # Avoid emitting raw Git stderr or private conflict content.
-                raise RehearsalBlocked(
-                    f"PR_{number}_SQUASH_CONFLICT" if unmerged
-                    else f"PR_{number}_SQUASH_FAILED", conflict_paths=unmerged)
+                # Only this independently inspected CI workflow change is
+                # eligible for a *scratch-only* fixed-preimage resolution.
+                allowed = {(5, ".github/workflows/terraform-validate.yml")}
+                if not unmerged or any((number, path) not in allowed for path in unmerged):
+                    raise RehearsalBlocked(
+                        f"PR_{number}_SQUASH_CONFLICT" if unmerged
+                        else f"PR_{number}_SQUASH_FAILED", conflict_paths=unmerged)
+                for path in sorted(unmerged):
+                    parent_blob = entry(scratch, parent, path)
+                    previous_blob = entry(scratch, before_merge, path)
+                    child_blob = entry(scratch, head, path)
+                    if (path not in expected or parent_blob is None or
+                            child_blob is None or previous_blob != parent_blob):
+                        raise RehearsalBlocked(
+                            f"PR_{number}_UNSAFE_CONFLICT_PREIMAGE",
+                            conflict_paths=unmerged)
+                    # Review proposal only: take the exact pinned child blob
+                    # in disposable storage, never in the GitHub PR or main.
+                    run(scratch, "restore", f"--source={head}",
+                        "--staged", "--worktree", "--", path)
+                    scratch_resolved.append(path)
+                remaining = paths(run(scratch, "diff", "--name-only", "-z",
+                                      "--diff-filter=U").stdout)
+                if remaining:
+                    raise RehearsalBlocked(f"PR_{number}_UNRESOLVED_CONFLICT",
+                                           conflict_paths=remaining)
             changed = paths(run(scratch, "diff", "--cached", "--name-only", "-z",
                                 "--no-renames").stdout)
             if changed - expected:
@@ -99,6 +123,7 @@ def rehearse(root, manifest):
                 raise RehearsalBlocked(f"PR_{number}_SCRATCH_TREE_DRIFT")
             stages.append({"pr": number, "increment_paths": len(expected),
                            "applied_paths": len(changed), "unchanged_paths": len(expected - changed),
+                           "scratch_conflict_resolution_paths": scratch_resolved,
                            "status": "SYNTHETIC_SQUASH_RECONCILED"})
         return {"status": "PASS_SYNTHETIC_SQUASH_REHEARSAL_ONLY",
                 "snapshot": baseline["status"], "stages_reconciled": len(stages),

@@ -91,6 +91,13 @@ def rehearse(root, manifest):
                     (11, "product/boai/http_services.py"),
                     (11, "product/run.py"),
                     (11, "product/start_local.sh"),
+                    (12, ".github/workflows/t116-python-azure-rest-offline.yml"),
+                    (12, "product/README.md"),
+                    (12, "product/boai/azure_rest.py"),
+                    (12, "product/boai/bulk.py"),
+                    (12, "product/boai/core.py"),
+                    (12, "product/boai/http_services.py"),
+                    (12, "product/tests/test_azure_rest.py"),
                 }
                 if not unmerged or any((number, path) not in allowed for path in unmerged):
                     raise RehearsalBlocked(

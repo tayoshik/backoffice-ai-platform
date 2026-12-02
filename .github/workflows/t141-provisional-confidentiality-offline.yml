@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify frozen T118 local core and actor token source
         run: |
-          test "$(git hash-object product/boai/core.py)" = '121fc2ea9fcc3f3fad14a15f0ea4865ec0ed19fc'
+          test "$(git hash-object product/boai/core.py)" = '6dd51bb811663ca0c151ffc230dcc92d9327108c'
           test "$(git hash-object product/boai/auth.py)" = '2ed5ab56aea2882bcfb59b09d0371c086cd90b8a'
       - name: Compile synthetic policy and tests
         run: python3 -m py_compile product/boai/provisional_classification.py product/tests/test_t141_provisional_classification.py

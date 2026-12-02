@@ -14,7 +14,9 @@ from audit_stacked_pr_snapshot import Blocked, _unique_keys, inspect
 
 
 class RehearsalBlocked(Blocked):
-    pass
+    def __init__(self, code, *, conflict_paths=()):
+        super().__init__(code)
+        self.conflict_paths = tuple(sorted(conflict_paths))
 
 
 def run(repo, *args, allow_failure=False):
@@ -81,7 +83,7 @@ def rehearse(root, manifest):
                 # Avoid emitting raw Git stderr or private conflict content.
                 raise RehearsalBlocked(
                     f"PR_{number}_SQUASH_CONFLICT" if unmerged
-                    else f"PR_{number}_SQUASH_FAILED")
+                    else f"PR_{number}_SQUASH_FAILED", conflict_paths=unmerged)
             changed = paths(run(scratch, "diff", "--cached", "--name-only", "-z",
                                 "--no-renames").stdout)
             if changed - expected:
@@ -116,8 +118,8 @@ def main(argv=None):
         result, rc = rehearse(Path(args.repo), manifest), 0
     except (Blocked, OSError, ValueError, UnicodeError) as error:
         result, rc = {"status": "BLOCKED", "reason": error.code if isinstance(error, Blocked)
-                      else "REHEARSAL_INPUT_ERROR", "merge_authorized": False,
-                      "release": "NO_GO"}, 3
+                      else "REHEARSAL_INPUT_ERROR", "conflict_paths": list(getattr(error, "conflict_paths", ())),
+                      "merge_authorized": False, "release": "NO_GO"}, 3
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))
     return rc
 

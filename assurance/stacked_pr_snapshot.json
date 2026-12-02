@@ -1,0 +1,73 @@
+{
+  "schema": "backoffice-stacked-pr-snapshot/v1",
+  "repository": "tayoshik/backoffice-ai-platform",
+  "main_sha": "7fac1c1c0090d5caf7ad07df4849f58983e6caa6",
+  "prs": [
+    {
+      "number": 1,
+      "branch": "feature/terraform-foundation-20261124",
+      "head_sha": "f0076ce33c2f9f3d641ea0615924eb487d677f94",
+      "base_sha": "7fac1c1c0090d5caf7ad07df4849f58983e6caa6"
+    },
+    {
+      "number": 2,
+      "branch": "docs/mock-evidence-review-20261124",
+      "head_sha": "8135ba0df2e7f2b003f02991b0bead5df5a96f07",
+      "base_sha": "7fac1c1c0090d5caf7ad07df4849f58983e6caa6"
+    },
+    {
+      "number": 4,
+      "branch": "feature/actor-driven-tdd-t100",
+      "head_sha": "4748dec296ce3c7e5debd0ac69203fc7b2a69031",
+      "base_sha": "7fac1c1c0090d5caf7ad07df4849f58983e6caa6"
+    },
+    {
+      "number": 5,
+      "branch": "feature/terraform-workload-complete-20261126",
+      "head_sha": "6d3d954e5842199f5c8cf7cfb535fcd501a68e98",
+      "base_sha": "f0076ce33c2f9f3d641ea0615924eb487d677f94"
+    },
+    {
+      "number": 6,
+      "branch": "audit/t112-source-binding-20261126",
+      "head_sha": "4de01ddf8e16c0963f970b307234d958e5509f45",
+      "base_sha": "6d3d954e5842199f5c8cf7cfb535fcd501a68e98"
+    },
+    {
+      "number": 7,
+      "branch": "audit/t113-actor-worker-contract-20261127",
+      "head_sha": "48df2303cff72fe34a328d31398fe7f8eddf14d6",
+      "base_sha": "4de01ddf8e16c0963f970b307234d958e5509f45"
+    },
+    {
+      "number": 8,
+      "branch": "audit/t114-evidence-gate-20261127",
+      "head_sha": "aa2f08383b64410e997dd09297ef4e3bce573ee2",
+      "base_sha": "48df2303cff72fe34a328d31398fe7f8eddf14d6"
+    },
+    {
+      "number": 9,
+      "branch": "audit/t115-stdlib-product-20261127",
+      "head_sha": "a3a47cdd16e7a245e141fab6d82e7fd8f8fed09b",
+      "base_sha": "aa2f08383b64410e997dd09297ef4e3bce573ee2"
+    },
+    {
+      "number": 10,
+      "branch": "audit/t116-azure-rest-stdlib-20261127",
+      "head_sha": "f3ff120aac8e7c19bda13653dfcdaf28d2c3a364",
+      "base_sha": "a3a47cdd16e7a245e141fab6d82e7fd8f8fed09b"
+    },
+    {
+      "number": 11,
+      "branch": "audit/t117-stdlib-bulk-20261127",
+      "head_sha": "be7b47c1fd3f822226dd9672d37afd63447bbf3c",
+      "base_sha": "f3ff120aac8e7c19bda13653dfcdaf28d2c3a364"
+    },
+    {
+      "number": 12,
+      "branch": "audit/t118-multiformat-bulk-20261127",
+      "head_sha": "526ca345524edcff8fd8691542c2d344477a1ce1",
+      "base_sha": "be7b47c1fd3f822226dd9672d37afd63447bbf3c"
+    }
+  ]
+}

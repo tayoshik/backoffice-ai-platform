@@ -1,0 +1,223 @@
+{
+  "schema_version": "1.0",
+  "as_of": "2026-11-24",
+  "project": "BackOffice AI",
+  "status": "REVIEW_ONLY_NO_AZURE_ATTESTATION",
+  "csv_sha256": "5c869f399e786c4a48c28a8c17d8188ee9b5365ddc1351037c7244e0664ebab3",
+  "source_branch": "feature/terraform-foundation-20261124",
+  "base_commit": "959b703dcc3d0b6294172318766caa7eddc69d24",
+  "status_types": [
+    "CODED_GATED",
+    "NOT_CODED",
+    "EXTERNAL_EVIDENCE"
+  ],
+  "items": [
+    {
+      "id": "NET-01",
+      "resource": "Azure Firewall",
+      "target": "Allowed HTTPS egress with 0/0 UDR and exact FQDN allowlist",
+      "code": "secure_egress.tf",
+      "state": "CODED_GATED",
+      "csv_line": 785,
+      "gap": "Route coverage, DNS, real traffic tests"
+    },
+    {
+      "id": "NET-02",
+      "resource": "NSG",
+      "target": "Reviewed rule sets and subnet associations; never on AzureFirewallSubnet",
+      "code": "nsg.tf",
+      "state": "CODED_GATED",
+      "csv_line": 784,
+      "gap": "Effective security rules and AppGW network isolation"
+    },
+    {
+      "id": "NET-03",
+      "resource": "Application Gateway",
+      "target": "Private-only WAF_v2, WAF Prevention, internal TLS listener",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": null,
+      "gap": "Network isolation feature/delegation, certificates and backend probes"
+    },
+    {
+      "id": "NET-04",
+      "resource": "Private DNS",
+      "target": "Blob/Vault private zones; approved on-prem forwarding",
+      "code": "secure_private_link.tf",
+      "state": "CODED_GATED",
+      "csv_line": null,
+      "gap": "Hub DNS ownership and resolver tests"
+    },
+    {
+      "id": "ID-01",
+      "resource": "Managed Identity",
+      "target": "Separate UAMI/SAMI per Web/API/worker; no stored secrets",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": 72,
+      "gap": "App Service and worker identities not deployed"
+    },
+    {
+      "id": "ID-02",
+      "resource": "RBAC",
+      "target": "Least-privilege data and control plane access; PIM and approval",
+      "code": "NONE",
+      "state": "EXTERNAL_EVIDENCE",
+      "csv_line": 653,
+      "gap": "Actual Entra role assignments and PIM require subscription evidence"
+    },
+    {
+      "id": "DAT-01",
+      "resource": "Blob Storage",
+      "target": "Private, TLS, no Shared Key, versioned, audited",
+      "code": "secure_data.tf",
+      "state": "CODED_GATED",
+      "csv_line": 345,
+      "gap": "CMK, immutability, retention legal decision"
+    },
+    {
+      "id": "DAT-02",
+      "resource": "Key Vault",
+      "target": "Private, RBAC, purge protection, monitored",
+      "code": "secure_data.tf",
+      "state": "CODED_GATED",
+      "csv_line": 644,
+      "gap": "RBAC assignments/rotation and provider credentials"
+    },
+    {
+      "id": "DAT-03",
+      "resource": "Cosmos DB",
+      "target": "Private link, no public access and data-plane RBAC",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": 273,
+      "gap": "Account and DNS not yet defined"
+    },
+    {
+      "id": "DAT-04",
+      "resource": "AI Search",
+      "target": "Private-only search and document ACL",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": null,
+      "gap": "No direct CSV item; benchmark control required"
+    },
+    {
+      "id": "AI-01",
+      "resource": "Azure OpenAI",
+      "target": "Private-only endpoint and managed identity, content policy",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": null,
+      "gap": "Specific resource and model quota pending"
+    },
+    {
+      "id": "AI-02",
+      "resource": "Document Intelligence",
+      "target": "Private endpoints and managed auth",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": null,
+      "gap": "Processing isolation and policies"
+    },
+    {
+      "id": "APP-01",
+      "resource": "App Service",
+      "target": "Private ingress, VNet outbound, TLS/HTTPS, identity",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": 72,
+      "gap": "No runtime apps deployed"
+    },
+    {
+      "id": "APP-02",
+      "resource": "Container Apps",
+      "target": "Internal ingress, signed images and identity",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": null,
+      "gap": "No environment or worker deployed"
+    },
+    {
+      "id": "MSG-01",
+      "resource": "Service Bus",
+      "target": "Premium Private Link, deny public and local auth",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": null,
+      "gap": "Queue namespace not provisioned"
+    },
+    {
+      "id": "IMG-01",
+      "resource": "Container Registry",
+      "target": "Premium Private Link, admin disabled, signed images",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": null,
+      "gap": "Registry not provisioned"
+    },
+    {
+      "id": "MON-01",
+      "resource": "Diagnostic logs",
+      "target": "Workspace, Firewall/Vault/Blob diagnostic settings",
+      "code": "secure_monitoring.tf",
+      "state": "CODED_GATED",
+      "csv_line": null,
+      "gap": "Subscription logs, other services and archive not coded"
+    },
+    {
+      "id": "MON-02",
+      "resource": "Defender for Cloud",
+      "target": "Appropriate subscription protection plans enabled",
+      "code": "NONE",
+      "state": "EXTERNAL_EVIDENCE",
+      "csv_line": 330,
+      "gap": "Plan selection, budget and tenant permissions"
+    },
+    {
+      "id": "MON-03",
+      "resource": "Azure Policy",
+      "target": "Deny/public-access, minimum TLS and compliance assignment",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": null,
+      "gap": "Subscription/management group governance"
+    },
+    {
+      "id": "MON-04",
+      "resource": "Security alerting",
+      "target": "Alert, SOAR, audit archive with retention policy",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": null,
+      "gap": "Alert criteria and immutable retention"
+    },
+    {
+      "id": "RES-01",
+      "resource": "Recovery and resilience",
+      "target": "Backup, zone resilience, RTO/RPO, restore drills",
+      "code": "NONE",
+      "state": "NOT_CODED",
+      "csv_line": null,
+      "gap": "Business continuity signoff"
+    },
+    {
+      "id": "GOV-01",
+      "resource": "Data classification",
+      "target": "REQ-073 approved ACL and classification model",
+      "code": "NONE",
+      "state": "EXTERNAL_EVIDENCE",
+      "csv_line": null,
+      "gap": "REQ-073 not approved"
+    },
+    {
+      "id": "GOV-02",
+      "resource": "Release acceptance",
+      "target": "Security/negative tests and real device UAT",
+      "code": "NONE",
+      "state": "EXTERNAL_EVIDENCE",
+      "csv_line": null,
+      "gap": "T35 mock tests do not establish real Azure/UAT compliance"
+    }
+  ]
+}

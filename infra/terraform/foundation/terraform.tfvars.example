@@ -1,0 +1,31 @@
+# EXAMPLE ONLY: not an approved IPAM plan, not an Azure subscription.
+# Copy locally to an ignored *.tfvars file only after formal CIDR approval.
+location                         = "japaneast"
+resource_group_name              = "rg-backoffice-ai-dev-foundation"
+vnet_name                        = "vnet-backoffice-ai-dev"
+vnet_cidr                        = "10.240.0.0/16"
+subnet_appgw_cidr                = "10.240.0.0/24"
+subnet_app_integration_cidr      = "10.240.1.0/26"
+subnet_private_endpoints_cidr    = "10.240.2.0/27"
+subnet_container_apps_cidr       = "10.240.4.0/23"
+
+# Deliberately blank: authenticated plan/apply must fail without change approval.
+approval_reference = ""
+tags = {
+  environment = "dev-candidate"
+}
+
+# Reserved sample firewall subnet (not yet created; must be IPAM-approved).
+firewall_subnet_cidr             = "10.240.3.0/26"
+
+# These controls are disabled until network and security change approval.
+enable_azure_firewall           = false
+firewall_name                   = "fw-backoffice-ai-dev"
+firewall_public_ip_approved     = false
+enable_subnet_nsgs              = false
+enable_appgw_nsg_association    = false
+appgw_isolation_reviewed        = false
+nsg_name_prefix                 = "nsg-backoffice-ai-dev"
+
+# Supply explicit reviewed source/destination/service rules before enabling NSGs.
+approved_nsg_rules = {}

@@ -1,0 +1,44 @@
+name: Validate Terraform foundation (no Azure credentials)
+
+on:
+  push:
+    branches:
+      - feature/terraform-foundation-20261124
+    paths:
+      - "infra/terraform/**"
+      - "scripts/check_network_example.py"
+      - "tests/test_network_example.py"
+      - "tests/test_secure_target.py"
+      - ".github/workflows/terraform-validate.yml"
+  pull_request:
+    paths:
+      - "infra/terraform/**"
+      - "scripts/check_network_example.py"
+      - "tests/test_network_example.py"
+      - "tests/test_secure_target.py"
+      - ".github/workflows/terraform-validate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.12.2"
+      - name: Check sample address plan (offline)
+        run: python3 scripts/check_network_example.py
+      - name: Check Terraform formatting
+        run: terraform -chdir=infra/terraform/foundation fmt -check
+      - name: Initialize providers without backend or Azure authentication
+        run: terraform -chdir=infra/terraform/foundation init -backend=false -input=false -no-color
+      - name: Validate provider schemas (no Azure authentication)
+        run: terraform -chdir=infra/terraform/foundation validate -no-color
+      - name: Terraform-specific Python regression
+        run: python3 -m unittest discover -s tests -p 'test_network_example.py' -v
+      - name: Secure target offline regression
+        run: python3 -m unittest discover -s tests -p 'test_secure_target.py' -v
